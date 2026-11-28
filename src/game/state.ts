@@ -1,5 +1,7 @@
 import type { Look } from './customers';
 import type { Item } from './items';
+import type { MaterialBag } from './materials';
+import type { GearLevels } from './workshop';
 import { clamp } from './rng';
 
 export const MAX_INVENTORY = 12;
@@ -42,6 +44,11 @@ export interface GameState {
   customersPerDay: number;
   customerIndex: number;
   log: DayLog;
+  /** Crafting materials brought back from raids. */
+  materials: MaterialBag;
+  raids: { fought: number; won: number };
+  /** Permanent raid gear bought in the Workshop. */
+  gear: GearLevels;
 }
 
 export function freshLog(s: Pick<GameState, 'gold' | 'reputation'>): DayLog {
@@ -50,7 +57,10 @@ export function freshLog(s: Pick<GameState, 'gold' | 'reputation'>): DayLog {
 
 export function newGame(): GameState {
   const base = { gold: 600, reputation: 40 };
-  return { version: 1, player: defaultPlayer(), day: 1, ...base, inventory: [], customersPerDay: 8, customerIndex: 0, log: freshLog(base) };
+  return {
+    version: 1, player: defaultPlayer(), day: 1, ...base, inventory: [], customersPerDay: 8, customerIndex: 0, log: freshLog(base),
+    materials: {}, raids: { fought: 0, won: 0 }, gear: {},
+  };
 }
 
 export function startNextDay(s: GameState): void {
@@ -78,6 +88,9 @@ export function load(): GameState | null {
     const s = JSON.parse(raw) as GameState;
     if (!s || s.version !== 1) return null;
     s.player ??= defaultPlayer();
+    s.materials ??= {};
+    s.raids ??= { fought: 0, won: 0 };
+    s.gear ??= {};
     return s;
   } catch {
     return null;

@@ -6,6 +6,7 @@ import {
 import type { Look } from '../game/customers';
 import type { Item } from '../game/items';
 import { ANIMS, CHAR_PX, FH, FRAME_COUNT, FW, characterSheet } from './characters';
+import { RaidWorld } from '../raid/RaidWorld';
 import { Inspector } from './Inspector';
 import { ICON, itemIcon } from './sprites';
 import {
@@ -112,6 +113,8 @@ export class World {
   readonly renderer: THREE.WebGLRenderer;
   /** The close-up 3D appraisal stage, rendered instead of the shop while active. */
   readonly inspector: Inspector;
+  /** Raid Mode arena, rendered instead of the shop while a raid runs. */
+  readonly raid: RaidWorld;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 60);
   private readonly composer: EffectComposer;
@@ -156,6 +159,7 @@ export class World {
     ));
 
     this.inspector = new Inspector(this.renderer);
+    this.raid = new RaidWorld(this.renderer);
     this.buildLights();
     this.buildRoom();
     this.buildProps();
@@ -363,10 +367,16 @@ export class World {
     this.camera.setViewOffset(w, h, w * 0.14, 0, w, h);
     this.camera.updateProjectionMatrix();
     this.inspector.setSize(w, h);
+    this.raid.setSize(w, h);
   }
 
   frame(dtMs: number): void {
     const dt = Math.min(0.1, dtMs / 1000);
+    if (this.raid.active) {
+      this.raid.update(dt);
+      this.raid.render(dt);
+      return;
+    }
     this.time += dt;
     for (const [m, speed] of this.spinners) m.rotation.z += speed * dt;
     for (const l of this.lamps) {

@@ -119,6 +119,25 @@ export function generateItem(reputation: number, opts: { fake?: boolean } = {}):
   };
 }
 
+/** A guaranteed-genuine, mint piece made to order (Workshop crafting). Its checks are already known. */
+export function forgeItem(typeId: ItemTypeId, rarity: Rarity, name: string, maker: string): Item {
+  const t = ITEM_TYPES[typeId];
+  return {
+    id: uid(),
+    typeId,
+    name,
+    maker,
+    rarity,
+    condition: 1,
+    isFake: false,
+    badChecks: [],
+    baseValue: Math.round(t.base * RARITY_MULT[rarity] * rand(1.0, 1.15)),
+    weight: t.weight,
+    seed: randInt(1, 1_000_000_000),
+    known: { mark: true, weight: true, craft: true },
+  };
+}
+
 /** What the item would be worth if it were real. Customers always assume this. */
 export function genuineValue(i: Item): number {
   return Math.max(1, Math.round(i.baseValue * i.condition));

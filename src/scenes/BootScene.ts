@@ -1,13 +1,21 @@
 import Phaser from 'phaser';
+import { load, newGame } from '../game/state';
 
-/** Opens the title screen (or a dev preview when the URL has #gallery or #people). */
+/** Opens the title screen, or (in development) a preview: #gallery, #people or #raid. */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
   }
 
   create(): void {
-    const dev = import.meta.env.DEV && (location.hash === '#gallery' || location.hash === '#people');
-    this.scene.start(dev ? 'Gallery' : 'Title');
+    const hash = import.meta.env.DEV ? location.hash : '';
+    if (hash === '#raid') {
+      this.registry.set('state', load() ?? newGame());
+      this.scene.start('Raid');
+    } else if (hash === '#gallery' || hash === '#people') {
+      this.scene.start('Gallery');
+    } else {
+      this.scene.start('Title');
+    }
   }
 }

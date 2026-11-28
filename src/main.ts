@@ -9,9 +9,11 @@ import { BootScene } from './scenes/BootScene';
 import { CreatorScene } from './scenes/CreatorScene';
 import { GalleryScene } from './scenes/GalleryScene';
 import { InspectScene } from './scenes/InspectScene';
+import { RaidScene } from './scenes/RaidScene';
 import { ShopScene } from './scenes/ShopScene';
 import { SummaryScene } from './scenes/SummaryScene';
 import { TitleScene } from './scenes/TitleScene';
+import { WorkshopScene } from './scenes/WorkshopScene';
 import { HEIGHT, WIDTH, ZOOM } from './theme';
 import { setWorld } from './world';
 import { World } from './world/World';
@@ -41,7 +43,7 @@ loadFonts().then(() => {
       height: HEIGHT * ZOOM,
     },
     input: { activePointers: 2 },
-    scene: [BootScene, TitleScene, CreatorScene, ShopScene, InspectScene, SummaryScene, GalleryScene],
+    scene: [BootScene, TitleScene, CreatorScene, ShopScene, InspectScene, RaidScene, SummaryScene, WorkshopScene, GalleryScene],
   });
 
   const sync = () => world.setRect(game.canvas.getBoundingClientRect());

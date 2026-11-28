@@ -2,6 +2,7 @@
 import { RES } from '../art/canvas';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
 import { estimateValue } from '../game/items';
+import { countMaterials } from '../game/materials';
 import { save, startNextDay, type GameState } from '../game/state';
 import { HEIGHT, INK, INK_SOFT, WIDTH } from '../theme';
 import { Button } from '../ui/Button';
@@ -19,7 +20,7 @@ export class SummaryScene extends Phaser.Scene {
     setupCamera(this);
     this.add.rectangle(0, 0, WIDTH, HEIGHT, 0x000000, 0.6).setOrigin(0);
 
-    const w = 600, h = 560, x = (WIDTH - w) / 2, y = (HEIGHT - h) / 2;
+    const w = 600, h = 640, x = (WIDTH - w) / 2, y = (HEIGHT - h) / 2;
     this.add.image(x - PANEL_PAD, y - PANEL_PAD, parchmentPanel(this, w, h)).setOrigin(0).setScale(1 / RES);
 
     head(this, WIDTH / 2, y + 56, 'Closing Time', 34, '#5a3610').setOrigin(0.5);
@@ -36,6 +37,7 @@ export class SummaryScene extends Phaser.Scene {
       ['Reputation', `${L.startRep} → ${s.reputation}  (${sign(repDelta)})`, repDelta >= 0 ? '#2f5e24' : '#9a2a18'],
       ['Stock on shelves', `${s.inventory.length} items, est. ${stockValue}g`],
       ['Forgeries turned away', `${L.fakesSpotted}`],
+      ['Raid materials in store', `${countMaterials(s.materials)}`],
     ];
     rows.forEach(([label, value, color], i) => {
       const ry = y + 130 + i * 42;
@@ -49,17 +51,35 @@ export class SummaryScene extends Phaser.Scene {
     const note = L.fakesBought > 0
       ? `Appraiser's note: ${L.fakesBought} of today's purchases ${L.fakesBought === 1 ? 'was a forgery' : 'were forgeries'}.`
       : L.bought > 0 ? "Appraiser's note: every purchase today was genuine. Well done!" : '';
-    txt(this, WIDTH / 2, y + 392, note, 19, L.fakesBought > 0 ? '#9a2a18' : '#2f5e24', {
+    txt(this, WIDTH / 2, y + 428, note, 19, L.fakesBought > 0 ? '#9a2a18' : '#2f5e24', {
       fontStyle: 'italic', align: 'center', wordWrap: { width: w - 120 },
     }).setOrigin(0.5, 0);
 
-    this.add.existing(new Button(this, WIDTH / 2, y + h - 70, {
-      w: 300, h: 58, label: `Open Day ${s.day + 1}`, size: 22,
+    const go = (scene: 'Shop' | 'Raid' | 'Workshop') => {
+      this.cameras.main.fadeOut(400, 0, 0, 0);
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(scene));
+    };
+    // Visit the Workshop, raid overnight (you return the next morning), or rest and open tomorrow.
+    this.add.existing(new Button(this, WIDTH / 2, y + h - 132, {
+      w: 300, h: 50, label: 'Visit the Workshop', size: 18,
+      onClick: () => {
+        save(s);
+        go('Workshop');
+      },
+    }));
+    this.add.existing(new Button(this, WIDTH / 2 - 150, y + h - 62, {
+      w: 270, h: 58, label: 'Raid Tonight', size: 20, variant: 'red',
+      onClick: () => {
+        save(s);
+        go('Raid');
+      },
+    }));
+    this.add.existing(new Button(this, WIDTH / 2 + 150, y + h - 62, {
+      w: 270, h: 58, label: `Rest & Open Day ${s.day + 1}`, size: 18,
       onClick: () => {
         startNextDay(s);
         save(s);
-        this.cameras.main.fadeOut(400, 0, 0, 0);
-        this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('Shop'));
+        go('Shop');
       },
     }));
     this.cameras.main.fadeIn(500, 0, 0, 0);

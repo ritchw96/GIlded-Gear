@@ -69,7 +69,8 @@ Working title. Living document: update as decisions change.
 1. ✅ Shop loop prototype (v0.1): customers, simple inspection, haggling, buying and selling, day summary, autosave.
 2. ✅ 3D inspection minigame (v0.3): turn the 3D item over; loupe reads the hallmark plate (fakes are misspelled or blurred), aether lamp reveals guild sigils or glowing casting seams, brass scale weighs it. Plus HD-2D item icons and a character creator (new games start there; "Your Shopkeeper" on the title screen edits).
 3. Shop upgrades and economy balancing.
-4. Raid Mode (horde survivor) plus crafting.
+4. ✅ Raid Mode (v0.4): reached from the day summary ("Raid Tonight"). HD-2D foundry arena; 3-minute horde of coglings, gremlins, aether wisps and rust golems, then The Brass Behemoth (slam attacks, summons). Weapons: Steam Pistol, Tesla Coil, Gear Saws, Alchemist Flask, Aether Aura; passives: Brass Ribcage, Steam Boots, Lodestone Charm, Whetted Edge, Overclocked Springs. Drops: Brass Cogs, Gremlin Fangs, Aether Shards, Rust Cores, Behemoth Heart, saved to `GameState.materials` (half kept on defeat or retreat).
+   - ✅ The Workshop (from the day summary): **Craft Stock** turns materials + gold into guaranteed-genuine Uncommon/Rare/Legendary pieces made by "The Gilded Gear"; **Raid Gear** buys permanent upgrades (Riveted Greatcoat +health, Pressurised Boots +speed, Lodestone Lining +pickup range, Honed Mechanisms +damage, Second Holster = start with a second weapon). Recipes and gear live in `src/game/workshop.ts`.
 5. Expedition Mode.
 6. Market Events and auctions.
 7. Packaging for PC and mobile.
