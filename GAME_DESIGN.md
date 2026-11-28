@@ -1,0 +1,81 @@
+# Steampunk Fantasy Pawn Shop — Game Design
+
+Working title. Living document: update as decisions change.
+
+## Platform & Tech
+- **Targets:** PC (Windows/Mac via Electron or Tauri, Steam later) and Mobile (Android/iOS via Capacitor).
+- **Engine:** TypeScript + Phaser 3 for the 2D game; Three.js for the 3D inspection minigame.
+- **Controls:** every feature must work with mouse/keyboard *and* touch.
+- **Screen:** landscape, 1280×720 base resolution scaled to fit. Phones held upright get a "turn your phone" prompt.
+- **Look: HD-2D** (in the spirit of Octopath Traveler, all original assets). The game world is a Three.js 3D diorama (`src/world/`) with pixel-art characters and items as lit, shadow-casting billboard sprites, plus bloom, tilt-shift depth of field, vignette and filmic tone mapping. The Phaser UI sits on a transparent canvas on top.
+  - The player's shopkeeper is visible behind the counter; customers walk in through the door. Characters are built from layered parts (species, skin, hair, outfit, hat, extras) in `src/world/sprites.ts`, the same data a future **character creator** will edit (`GameState.player.look`).
+  - Close-ups (the "On the Counter" appraisal card) and UI panels use painted art.
+- **UI art:** painted in code with the Canvas 2D API (gradients, rim lighting, glows, wood grain, parchment), baked into textures at 2x and rendered on a 1.5x-resolution canvas. No external artist assets. Mood: warm lamplight, mahogany and brass, a sunset city through the shop window, glowing aether accents.
+  - Fonts: Cinzel / Cinzel Decorative (headings), EB Garamond (body and numbers), bundled via @fontsource.
+  - Customers: humans, elves, dwarves, goblins and clockwork automatons; frock coats, aviator jackets, mage robes, tinker's aprons; hats, goggles, monocles.
+  - Shoddy forgeries use a duller, greener alloy that sharp-eyed players can learn to spot.
+  - Dev previews: `#gallery` (item close-ups) and `#people` (walks each species through the shop) in the URL while running `npm run dev`.
+
+## Core Loop
+1. Customers bring items to the counter.
+2. **Inspect** the item (3D minigame) to judge authenticity and condition.
+3. **Appraise** its value and **haggle** a buy price.
+4. Display and **sell** stock to shoppers for profit.
+5. Spend profit on **shop upgrades**, **gear**, and **crafting**.
+6. Go out to get rarer stock: **Expedition Mode**, **Raid Mode**, and sell the best pieces at **Market Events**.
+
+## Modes
+
+### 1. Shop (core)
+- Customers have personalities: honest, desperate, con artist, collector. Their behaviour hints at the deal.
+- Haggling: offer/counter-offer; customer patience and mood.
+- Selling: set prices on display items; shoppers browse and buy or haggle.
+- Reputation: buying fakes or ripping people off has consequences.
+
+### 2. 3D Inspection Minigame
+- Item shown in 3D; rotate by drag (mouse or finger), zoom with scroll or pinch.
+- Fakes have **tells** that are only visible from certain angles or with certain tools:
+  - **Loupe:** maker's marks, hallmarks, engraving quality.
+  - **Aether lamp (UV-style):** hidden runes or repairs glow.
+  - **Scale:** weight vs. expected material.
+  - **Tuning fork / tap:** sound reveals hollow or wrong metal.
+  - **Gear gauge:** mechanical items, wrong gear count or tooth pattern.
+- Tools are unlocked and upgraded through shop upgrades.
+- Result feeds appraisal: authenticity confidence, condition, rarity.
+
+### 3. Shop & Business Upgrades
+- Bigger shop, more display cases, better lighting (sell prices), security (theft), staff (auto-sell, apprentice appraiser), inspection tools, storage, workshop (crafting).
+
+### 4. Expedition Mode
+- Send your character into dungeons to loot stock for the shop.
+- Upgradeable gear (weapons, armour, tools such as lockpicks and lanterns).
+- Risk/reward: deeper means rarer loot but more danger. Losing a run costs some loot.
+- Format still to decide (e.g. room-by-room exploration).
+
+### 5. Raid Mode (horde survivor)
+- Move the character (virtual joystick on mobile, WASD/stick on PC); **weapons fire automatically**.
+- Waves of monsters swarm in; kill them for XP shards and **material drops**.
+- In-run level-ups: choose new weapons/upgrades (steam cannon, tesla coil, gear shuriken, alchemical flasks…).
+- Runs end with **high-HP bosses** that drop rare materials.
+- **Persistent gear:** materials and gold upgrade your weapons and gear between runs.
+- Materials are **crafted into rare stock** for the shop.
+
+### 6. Market Events
+- Scheduled events (e.g. the Grand Aether Fair) you can attend.
+- Auction your rarest items: rival bidders, bidding wars, prices well above the shop's.
+- Limited slots, so choose what to bring.
+
+## Build Order
+1. ✅ Shop loop prototype (v0.1): customers, simple inspection, haggling, buying and selling, day summary, autosave.
+2. ✅ 3D inspection minigame (v0.3): turn the 3D item over; loupe reads the hallmark plate (fakes are misspelled or blurred), aether lamp reveals guild sigils or glowing casting seams, brass scale weighs it. Plus HD-2D item icons and a character creator (new games start there; "Your Shopkeeper" on the title screen edits).
+3. Shop upgrades and economy balancing.
+4. Raid Mode (horde survivor) plus crafting.
+5. Expedition Mode.
+6. Market Events and auctions.
+7. Packaging for PC and mobile.
+
+## Open Questions
+- Setting and story: a named city? A reason you run the shop (inherited debt?).
+- Camera/look of the shop scene (side-on counter view vs. top-down shop floor).
+- Expedition Mode format and how it differs from Raid Mode.
+- Monetisation (premium vs. free).

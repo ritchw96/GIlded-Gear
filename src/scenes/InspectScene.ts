@@ -1,0 +1,280 @@
+import Phaser from 'phaser';
+import { RES } from '../art/canvas';
+import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
+import { ITEM_TYPES, type CheckId, type Item } from '../game/items';
+import { GOLD_TEXT, INK, INK_SOFT, RARITY } from '../theme';
+import { Button } from '../ui/Button';
+import { floatText, head, txt } from '../ui/text';
+import { world } from '../world';
+import { hallmarkCanvas } from '../world/models';
+import { setupCamera } from './camera';
+
+export interface InspectData {
+  item: Item;
+  isDone(id: CheckId): boolean;
+  /** Runs a check; returns false if the customer has stormed off. */
+  onCheck(id: CheckId): boolean;
+  onClose(): void;
+}
+
+type Tool = 'rotate' | 'loupe' | 'lamp';
+
+const VIEW_X = 435;
+const HINTS: Record<Tool, string> = {
+  rotate: 'Drag to turn the piece over. Scroll or pinch to look closer.',
+  loupe: 'Loupe: find the maker\'s hallmark and tap it to read the engraving.',
+  lamp: 'Aether lamp: hidden guild sigils glow on true work. Crude casting seams glow red.',
+};
+
+function clientPoint(p: Phaser.Input.Pointer): { x: number; y: number } {
+  const ev = p.event as MouseEvent | TouchEvent;
+  if ('changedTouches' in ev && ev.changedTouches.length) return { x: ev.changedTouches[0].clientX, y: ev.changedTouches[0].clientY };
+  return { x: (ev as MouseEvent).clientX, y: (ev as MouseEvent).clientY };
+}
+
+/** The 3D appraisal minigame, layered over the shop while a seller waits. */
+export class InspectScene extends Phaser.Scene {
+  private job!: InspectData;
+  private tool: Tool = 'rotate';
+  private tools = new Map<Tool, Button>();
+  private marker!: Phaser.GameObjects.Graphics;
+  private hint!: Phaser.GameObjects.Text;
+  private loupeCursor!: Phaser.GameObjects.Graphics;
+  private popup?: Phaser.GameObjects.Container;
+  private drag?: { x: number; y: number; sx: number; sy: number; moved: boolean };
+  private pinch?: number;
+  private closing = false;
+
+  constructor() {
+    super('Inspect');
+  }
+
+  init(data: InspectData): void {
+    this.job = data;
+    this.tool = 'rotate';
+    this.tools.clear();
+    this.popup = undefined;
+    this.drag = undefined;
+    this.pinch = undefined;
+    this.closing = false;
+  }
+
+  create(): void {
+    setupCamera(this);
+    const item = this.job.item;
+    world().inspector.open(item);
+    this.input.addPointer(1);
+
+    head(this, VIEW_X, 92, item.name, 26, GOLD_TEXT, {
+      stroke: '#1a0e06', strokeThickness: 6, shadow: { offsetX: 0, offsetY: 2, color: '#000', blur: 6, fill: true },
+    }).setOrigin(0.5);
+    txt(this, VIEW_X, 124, `${RARITY[item.rarity].name} · claimed maker: ${item.maker}`, 18, '#e8d8b0', {
+      fontStyle: 'italic', shadow: { offsetX: 0, offsetY: 1, color: '#000', blur: 4, fill: true },
+    }).setOrigin(0.5);
+    this.hint = txt(this, VIEW_X, 560, '', 18, '#f0e2c0', {
+      align: 'center', wordWrap: { width: 600 }, shadow: { offsetX: 0, offsetY: 1, color: '#000', blur: 4, fill: true },
+    }).setOrigin(0.5);
+
+    // Tool rack
+    this.marker = this.add.graphics();
+    const rack: [Tool | 'scale', string, number][] = [['rotate', 'Turn', 190], ['loupe', 'Loupe', 252], ['lamp', 'Aether Lamp', 314], ['scale', 'Weigh', 376]];
+    for (const [id, label, y] of rack) {
+      const b = new Button(this, 84, y, {
+        w: 140, h: 48, label, size: 16,
+        onClick: () => (id === 'scale' ? this.weigh() : this.setTool(id)),
+      });
+      this.add.existing(b);
+      if (id !== 'scale') this.tools.set(id, b);
+    }
+    this.add.existing(new Button(this, 84, 470, { w: 140, h: 50, label: 'Done', size: 18, variant: 'green', onClick: () => this.close() }));
+    txt(this, 84, 156, 'Tools', 16, '#d8c49a', { fontStyle: 'italic' }).setOrigin(0.5);
+
+    this.loupeCursor = this.add.graphics().setDepth(50).setVisible(false);
+    this.loupeCursor.lineStyle(4, 0xd8a845, 1).strokeCircle(0, 0, 26);
+    this.loupeCursor.lineStyle(1.5, 0x5a3a10, 1).strokeCircle(0, 0, 28);
+    this.loupeCursor.lineStyle(6, 0x6a3a1a, 1).lineBetween(18, 18, 34, 34);
+
+    this.setTool('rotate');
+    this.bindInput();
+    this.cameras.main.fadeIn(250, 0, 0, 0);
+  }
+
+  private setTool(t: Tool): void {
+    this.tool = t;
+    world().inspector.setLamp(t === 'lamp');
+    this.hint.setText(HINTS[t]);
+    const b = this.tools.get(t)!;
+    this.marker.clear();
+    this.marker.fillStyle(t === 'lamp' ? 0x9a70ff : 0xffc870, 0.35);
+    this.marker.fillRoundedRect(b.x - 78, b.y - 30, 156, 60, 14);
+    this.loupeCursor.setVisible(t === 'loupe');
+  }
+
+  private bindInput(): void {
+    const insp = world().inspector;
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (this.popup) {
+        this.closePopup();
+        return;
+      }
+      if (over.length > 0 || p.worldX > 870) return;
+      const a = this.input.pointer1, b = this.input.pointer2;
+      if (a.isDown && b.isDown) {
+        this.pinch = Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y);
+        this.drag = undefined;
+        return;
+      }
+      this.drag = { x: p.x, y: p.y, sx: p.x, sy: p.y, moved: false };
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      this.loupeCursor.setPosition(p.worldX, p.worldY);
+      const a = this.input.pointer1, b = this.input.pointer2;
+      if (this.pinch !== undefined && a.isDown && b.isDown) {
+        const d = Phaser.Math.Distance.Between(a.x, a.y, b.x, b.y);
+        insp.zoom((this.pinch - d) * 0.004);
+        this.pinch = d;
+        return;
+      }
+      if (!this.drag || !p.isDown) return;
+      const dx = p.x - this.drag.x, dy = p.y - this.drag.y;
+      if (Math.hypot(p.x - this.drag.sx, p.y - this.drag.sy) > 8) this.drag.moved = true;
+      if (this.drag.moved) insp.rotate(dx * 0.006, dy * 0.006);
+      this.drag.x = p.x;
+      this.drag.y = p.y;
+    });
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      const wasTap = this.drag && !this.drag.moved;
+      this.drag = undefined;
+      if (!this.input.pointer1.isDown || !this.input.pointer2.isDown) this.pinch = undefined;
+      if (wasTap) this.tap(p);
+    });
+    this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => insp.zoom(dy * 0.0012));
+  }
+
+  private tap(p: Phaser.Input.Pointer): void {
+    if (this.tool === 'rotate') return;
+    const pt = clientPoint(p);
+    const hit = world().inspector.pick(pt.x, pt.y);
+    if (this.tool === 'loupe') {
+      if (hit === 'hallmark') {
+        world().inspector.focus('hallmark');
+        if (this.reveal('mark')) this.showHallmark();
+      } else if (hit) {
+        floatText(this, p.worldX, p.worldY - 30, 'No mark here. Keep looking.', '#f0e2c0', 18);
+      }
+    } else if (this.tool === 'lamp') {
+      if (hit === 'sigil') {
+        world().inspector.focus('sigil');
+        const genuine = !this.job.item.badChecks.includes('craft');
+        floatText(this, p.worldX, p.worldY - 30, genuine ? 'A guild sigil, true work!' : 'Crude casting seams!', genuine ? '#a8f0ff' : '#ff9a7a', 20);
+        this.reveal('craft');
+      } else if (hit) {
+        floatText(this, p.worldX, p.worldY - 30, 'Nothing glows here.', '#c8b8ff', 18);
+      }
+    }
+  }
+
+  /** Records a check through the shop. Returns false (and closes) if the customer walked out. */
+  private reveal(id: CheckId): boolean {
+    if (this.job.isDone(id)) return true;
+    const stay = this.job.onCheck(id);
+    if (!stay) {
+      this.time.delayedCall(600, () => this.close());
+      return false;
+    }
+    return true;
+  }
+
+  /** A magnified view through the loupe of exactly what is engraved on the plate. */
+  private showHallmark(): void {
+    const key = `hallmark-${this.job.item.id}`;
+    const src = hallmarkCanvas(this.job.item);
+    if (this.textures.exists(key)) this.textures.remove(key);
+    this.textures.addCanvas(key, src);
+    this.openPopup((box) => {
+      const r = 150;
+      const g = this.add.graphics();
+      g.fillStyle(0x000000, 0.5).fillCircle(4, 8, r + 16);
+      g.fillStyle(0x6a4a18, 1).fillCircle(0, 0, r + 14);
+      g.fillStyle(0xd8a845, 1).fillCircle(0, 0, r + 9);
+      g.fillStyle(0x1a120a, 1).fillCircle(0, 0, r + 2);
+      box.add(g);
+      const img = this.add.image(0, 0, key).setDisplaySize(r * 1.9, r * 1.9 * (src.height / src.width));
+      const mask = this.make.graphics({}, false).fillCircle(VIEW_X, 330, r);
+      img.setMask(mask.createGeometryMask());
+      box.add(img);
+      const glare = this.add.graphics();
+      glare.fillStyle(0xffffff, 0.12).fillEllipse(-50, -70, 120, 50);
+      box.add(glare);
+      box.add(txt(this, 0, r + 40, `They claim it's by ${this.job.item.maker}.`, 18, '#f0e2c0', {
+        fontStyle: 'italic', shadow: { offsetX: 0, offsetY: 1, color: '#000', blur: 4, fill: true },
+      }).setOrigin(0.5));
+    });
+  }
+
+  private weigh(): void {
+    const item = this.job.item;
+    const expected = ITEM_TYPES[item.typeId].weight;
+    const max = Math.ceil((expected * 1.5) / 50) * 50;
+    this.openPopup((box) => {
+      const w = 420, h = 300;
+      box.add(this.add.image(-w / 2 - PANEL_PAD, -h / 2 - PANEL_PAD, parchmentPanel(this, w, h)).setOrigin(0).setScale(1 / RES));
+      box.add(head(this, 0, -h / 2 + 40, 'Brass Assay Scale', 20, '#5a3610').setOrigin(0.5));
+      const g = this.add.graphics();
+      const cx = 0, cy = 50, R = 110, a0 = Math.PI * 1.1, a1 = Math.PI * 1.9;
+      const ang = (v: number) => a0 + (a1 - a0) * Math.min(1, v / max);
+      g.lineStyle(14, 0x3a2a1a, 0.15).beginPath().arc(cx, cy, R, a0, a1).strokePath();
+      g.lineStyle(14, 0x6a9a50, 0.8).beginPath().arc(cx, cy, R, ang(expected * 0.93), ang(expected * 1.07)).strokePath();
+      for (let v = 0; v <= max; v += 50) {
+        const a = ang(v);
+        g.lineStyle(v % 100 === 0 ? 2.5 : 1.2, 0x3a2a1a, 1).lineBetween(cx + Math.cos(a) * (R - 12), cy + Math.sin(a) * (R - 12), cx + Math.cos(a) * (R + 8), cy + Math.sin(a) * (R + 8));
+        if (v % 100 === 0) box.add(txt(this, cx + Math.cos(a) * (R + 24), cy + Math.sin(a) * (R + 24), `${v}`, 13, INK_SOFT).setOrigin(0.5));
+      }
+      box.add(g);
+      const needle = this.add.graphics({ x: cx, y: cy });
+      needle.lineStyle(4, 0x9a2a18, 1).lineBetween(0, 0, R - 6, 0);
+      needle.fillStyle(0xd8a845, 1).fillCircle(0, 0, 9);
+      needle.rotation = a0;
+      box.add(needle);
+      const readout = txt(this, 0, cy + 34, '', 22, INK, { fontStyle: '600' }).setOrigin(0.5);
+      box.add(readout);
+      box.add(txt(this, 0, cy + 64, `A genuine ${ITEM_TYPES[item.typeId].names[0].toLowerCase()} weighs about ${expected}g.`, 16, INK_SOFT, { fontStyle: 'italic' }).setOrigin(0.5));
+      this.tweens.add({
+        targets: needle, rotation: ang(item.weight) + 0.06, duration: 900, ease: 'Back.easeOut',
+        onUpdate: () => readout.setText(`${Math.round(((needle.rotation - a0) / (a1 - a0)) * max)}g`),
+        onComplete: () => {
+          needle.rotation = ang(item.weight);
+          readout.setText(`${item.weight}g`);
+          this.reveal('weight');
+        },
+      });
+    });
+  }
+
+  private openPopup(build: (box: Phaser.GameObjects.Container) => void): void {
+    this.closePopup();
+    const box = this.add.container(VIEW_X, 330).setDepth(40).setAlpha(0).setScale(0.9);
+    build(box);
+    box.add(txt(this, 0, 186, 'Tap to close', 14, '#d8c49a', { fontStyle: 'italic' }).setOrigin(0.5));
+    this.tweens.add({ targets: box, alpha: 1, scale: 1, duration: 200, ease: 'Back.easeOut' });
+    this.time.delayedCall(120, () => { this.popup = box; });
+  }
+
+  private closePopup(): void {
+    const p = this.popup;
+    this.popup = undefined;
+    if (p) this.tweens.add({ targets: p, alpha: 0, duration: 150, onComplete: () => p.destroy() });
+  }
+
+  close(): void {
+    if (this.closing) return;
+    this.closing = true;
+    world().inspector.setLamp(false);
+    this.cameras.main.fadeOut(200, 0, 0, 0);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      world().inspector.close();
+      this.job.onClose();
+      this.scene.stop();
+    });
+  }
+}
