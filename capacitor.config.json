@@ -1,0 +1,8 @@
+{
+  "appId": "com.gildedgear.pawnshop",
+  "appName": "The Gilded Gear",
+  "webDir": "dist",
+  "backgroundColor": "#0d0906",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never" }
+}

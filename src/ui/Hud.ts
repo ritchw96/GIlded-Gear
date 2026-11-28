@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { RES } from '../art/canvas';
 import { coinTexture, gaugeTexture, hudTexture } from '../art/uiArt';
-import { MAX_INVENTORY, type GameState } from '../game/state';
+import type { GameState } from '../game/state';
+import { shelfCapacity } from '../game/upgrades';
 import { FONT_TITLE, GOLD_TEXT } from '../theme';
 import { floatText, txt } from './text';
 
@@ -47,7 +48,7 @@ export class Hud {
 
   set(s: GameState, goldDelta = 0): void {
     this.dayText.setText(`Day ${s.day}`);
-    this.customerText.setText(`Customer ${s.customerIndex} of ${s.customersPerDay}  ·  Stock ${s.inventory.length}/${MAX_INVENTORY}`);
+    this.customerText.setText(`Customer ${s.customerIndex} of ${s.customersPerDay}  ·  Stock ${s.inventory.length}/${shelfCapacity(s)}`);
 
     if (this.shownGold === null) {
       this.shownGold = s.gold;

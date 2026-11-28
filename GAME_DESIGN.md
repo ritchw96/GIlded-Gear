@@ -68,12 +68,16 @@ Working title. Living document: update as decisions change.
 ## Build Order
 1. ✅ Shop loop prototype (v0.1): customers, simple inspection, haggling, buying and selling, day summary, autosave.
 2. ✅ 3D inspection minigame (v0.3): turn the 3D item over; loupe reads the hallmark plate (fakes are misspelled or blurred), aether lamp reveals guild sigils or glowing casting seams, brass scale weighs it. Plus HD-2D item icons and a character creator (new games start there; "Your Shopkeeper" on the title screen edits).
-3. Shop upgrades and economy balancing.
+3. ✅ Shop upgrades and economy (v0.5): Shop Improvements from the day summary (display cases, chandeliers, sign, window display, tea service, apprentice appraiser) in `src/game/upgrades.ts`; nightly upkeep; dearer Workshop crafting.
 4. ✅ Raid Mode (v0.4): reached from the day summary ("Raid Tonight"). HD-2D foundry arena; 3-minute horde of coglings, gremlins, aether wisps and rust golems, then The Brass Behemoth (slam attacks, summons). Weapons: Steam Pistol, Tesla Coil, Gear Saws, Alchemist Flask, Aether Aura; passives: Brass Ribcage, Steam Boots, Lodestone Charm, Whetted Edge, Overclocked Springs. Drops: Brass Cogs, Gremlin Fangs, Aether Shards, Rust Cores, Behemoth Heart, saved to `GameState.materials` (half kept on defeat or retreat).
    - ✅ The Workshop (from the day summary): **Craft Stock** turns materials + gold into guaranteed-genuine Uncommon/Rare/Legendary pieces made by "The Gilded Gear"; **Raid Gear** buys permanent upgrades (Riveted Greatcoat +health, Pressurised Boots +speed, Lodestone Lining +pickup range, Honed Mechanisms +damage, Second Holster = start with a second weapon). Recipes and gear live in `src/game/workshop.ts`.
-5. Expedition Mode.
-6. Market Events and auctions.
-7. Packaging for PC and mobile.
+5. ✅ Expedition Mode (v0.5): "Delve the Undercroft" from the day summary. HD-2D dungeon rooms across four depths; pick between two passages (the lantern reveals what lies ahead); turn-based fights (Strike, Heavy Blow, Brace, Tonic, Flee) against telegraphed attacks; lockpicking dial for chests and traps; shrines, salvage, relic plinths, stairs, and The Vault Warden boss. Kit upgrades live in the Workshop. Logic in `src/game/expedition.ts`, scene in `src/expedition/`.
+6. ✅ Market Events (v0.5): The Grand Aether Fair every 5th evening (from the day summary). Pick up to 3 lots, set a reserve, then six rival collectors bid live in an HD-2D auction hall. Talk the lot up once to raise their limits (a forgery may be exposed: confiscated, −12 rep), or take the current bid. The house keeps 10%. Logic in `src/game/market.ts`, scene in `src/market/` and `AuctionScene`.
+7. ✅ Packaging (v0.5):
+   - **Web / installable app:** `npm run build` → `dist/`. Includes a manifest, icons (`npm run icons` regenerates them) and an offline service worker, so it can be installed from the browser on PC, Android and iOS.
+   - **Desktop (Electron):** `npm run desktop` runs it; `npm run desktop:dist` builds an installer into `release/` (Windows NSIS; macOS DMG and Linux AppImage when built on those systems).
+   - **Android (Capacitor):** `npm run android` builds, syncs and opens Android Studio (needs Android Studio + JDK to produce an APK/AAB). Locked to landscape.
+   - **iOS (Capacitor):** on a Mac with Xcode, run `npx cap add ios` once, then `npm run ios`.
 
 ## Open Questions
 - Setting and story: a named city? A reason you run the shop (inherited debt?).

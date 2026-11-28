@@ -1,6 +1,7 @@
 import { forgeItem, type Item, type ItemTypeId, type Rarity } from './items';
 import { MATERIAL_ORDER, type MaterialBag } from './materials';
-import { MAX_INVENTORY, type GameState } from './state';
+import type { GameState } from './state';
+import { shelfCapacity } from './upgrades';
 
 export const WORKSHOP_MAKER = 'The Gilded Gear';
 
@@ -21,12 +22,12 @@ export interface Recipe {
 }
 
 export const RECIPES: Recipe[] = [
-  { id: 'goggles', name: 'Aetherscope Goggles', typeId: 'goggles', rarity: 1, blurb: 'Brass housings from salvaged cogs, lenses ground with gremlin-fang grit.', cost: { gold: 20, mats: { cogs: 6, fang: 2 } } },
-  { id: 'bird', name: 'Clockwork Songbird', typeId: 'bird', rarity: 2, blurb: 'A singing automaton, its voice-box tuned with a sliver of aether.', cost: { gold: 40, mats: { cogs: 8, aether: 2 } } },
-  { id: 'lantern', name: 'Aether Lantern', typeId: 'lantern', rarity: 2, blurb: 'A rust-core housing that keeps an aether shard burning for a century.', cost: { gold: 40, mats: { aether: 4, core: 2 } } },
-  { id: 'dagger', name: 'Fang-Etched Glyphblade', typeId: 'dagger', rarity: 2, blurb: 'Runes etched with gremlin fangs, quenched in a rust core.', cost: { gold: 40, mats: { fang: 4, core: 3 } } },
-  { id: 'watch', name: 'Starforged Chronometer', typeId: 'watch', rarity: 3, blurb: 'A movement driven by a fragment of the Behemoth\'s furnace-heart.', cost: { gold: 80, mats: { heart: 1, cogs: 10, aether: 2 } } },
-  { id: 'flask', name: 'Philter of the Behemoth', typeId: 'flask', rarity: 3, blurb: 'Distilled furnace-fire. Collectors will pay anything.', cost: { gold: 80, mats: { heart: 1, aether: 3, core: 3 } } },
+  { id: 'goggles', name: 'Aetherscope Goggles', typeId: 'goggles', rarity: 1, blurb: 'Brass housings from salvaged cogs, lenses ground with gremlin-fang grit.', cost: { gold: 40, mats: { cogs: 6, fang: 2 } } },
+  { id: 'bird', name: 'Clockwork Songbird', typeId: 'bird', rarity: 2, blurb: 'A singing automaton, its voice-box tuned with a sliver of aether.', cost: { gold: 110, mats: { cogs: 8, aether: 2 } } },
+  { id: 'lantern', name: 'Aether Lantern', typeId: 'lantern', rarity: 2, blurb: 'A rust-core housing that keeps an aether shard burning for a century.', cost: { gold: 110, mats: { aether: 4, core: 2 } } },
+  { id: 'dagger', name: 'Fang-Etched Glyphblade', typeId: 'dagger', rarity: 2, blurb: 'Runes etched with gremlin fangs, quenched in a rust core.', cost: { gold: 110, mats: { fang: 4, core: 3 } } },
+  { id: 'watch', name: 'Starforged Chronometer', typeId: 'watch', rarity: 3, blurb: 'A movement driven by a fragment of the Behemoth\'s furnace-heart.', cost: { gold: 260, mats: { heart: 1, cogs: 10, aether: 2 } } },
+  { id: 'flask', name: 'Philter of the Behemoth', typeId: 'flask', rarity: 3, blurb: 'Distilled furnace-fire. Collectors will pay anything.', cost: { gold: 260, mats: { heart: 1, aether: 3, core: 3 } } },
 ];
 
 // ------------------------------------------------------------------ raid gear
@@ -70,7 +71,7 @@ function pay(s: GameState, c: Cost): void {
 export type CraftBlock = 'materials' | 'shelves' | null;
 
 export function craftBlock(s: GameState, r: Recipe): CraftBlock {
-  if (s.inventory.length >= MAX_INVENTORY) return 'shelves';
+  if (s.inventory.length >= shelfCapacity(s)) return 'shelves';
   return canAfford(s, r.cost) ? null : 'materials';
 }
 
@@ -88,9 +89,14 @@ export function gearLevel(s: GameState, id: GearId): number {
 }
 
 export function upgradeGear(s: GameState, g: GearDef): boolean {
-  const next = gearLevel(s, g.id) + 1;
-  if (next > g.max || !canAfford(s, g.cost(next))) return false;
-  pay(s, g.cost(next));
-  s.gear[g.id] = next;
+  return upgradeIn(s, s.gear as Record<string, number>, g);
+}
+
+/** Buys the next level of any upgrade track (raid gear, expedition kit) whose levels live in the given record. */
+export function upgradeIn(s: GameState, levels: Record<string, number>, d: { id: string; max: number; cost: (n: number) => Cost }): boolean {
+  const next = (levels[d.id] ?? 0) + 1;
+  if (next > d.max || !canAfford(s, d.cost(next))) return false;
+  pay(s, d.cost(next));
+  levels[d.id] = next;
   return true;
 }

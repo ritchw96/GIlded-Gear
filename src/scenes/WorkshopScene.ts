@@ -4,14 +4,24 @@ import { createItemView } from '../art/itemArt';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
 import { forgeItem, type Item } from '../game/items';
 import { MATERIALS, MATERIAL_ORDER, type MaterialId } from '../game/materials';
-import { MAX_INVENTORY, load, newGame, save, type GameState } from '../game/state';
-import { GEAR, RECIPES, WORKSHOP_MAKER, canAfford, craft, craftBlock, gearLevel, upgradeGear, type Cost } from '../game/workshop';
+import { load, newGame, save, type GameState } from '../game/state';
+import { shelfCapacity } from '../game/upgrades';
+import { KIT } from '../game/expedition';
+import { GEAR, RECIPES, WORKSHOP_MAKER, canAfford, craft, craftBlock, upgradeIn, type Cost } from '../game/workshop';
 import { GOLD_TEXT, HEIGHT, INK, INK_FAINT, INK_SOFT, RARITY, WIDTH } from '../theme';
 import { Button } from '../ui/Button';
 import { floatText, head, txt } from '../ui/text';
 import { setupCamera } from './camera';
 
-type Tab = 'craft' | 'gear';
+type Tab = 'craft' | 'gear' | 'kit';
+
+interface Track {
+  id: string;
+  name: string;
+  max: number;
+  effect: (l: number) => string;
+  cost: (n: number) => Cost;
+}
 
 const PX = 70, PY = 84, PW = 1140, PH = 600;
 const ROW_Y = PY + 168;
@@ -48,8 +58,8 @@ export class WorkshopScene extends Phaser.Scene {
 
     // Tabs
     this.tabMarker = this.add.graphics();
-    for (const [id, label, x] of [['craft', 'Craft Stock', PX + 140], ['gear', 'Raid Gear', PX + 340]] as const) {
-      const b = new Button(this, x, PY + 48, { w: 180, h: 44, label, size: 17, onClick: () => this.setTab(id) });
+    for (const [id, label, x] of [['craft', 'Craft Stock', PX + 110], ['gear', 'Raid Gear', PX + 285], ['kit', 'Expedition Kit', PX + 460]] as const) {
+      const b = new Button(this, x, PY + 48, { w: 165, h: 44, label, size: 17, onClick: () => this.setTab(id) });
       this.add.existing(b);
       this.tabButtons.set(id, b);
     }
@@ -57,7 +67,7 @@ export class WorkshopScene extends Phaser.Scene {
     // Material and gold counts
     const items: (MaterialId | 'gold')[] = ['gold', ...MATERIAL_ORDER];
     items.forEach((id, i) => {
-      const x = PX + 520 + i * 104, y = PY + 48;
+      const x = PX + 600 + i * 90, y = PY + 48;
       const g = this.add.graphics({ x, y });
       if (id === 'gold') g.fillStyle(0xe8c25a, 1).fillCircle(0, 0, 9).fillStyle(0xb8922a, 1).fillCircle(0, 0, 6);
       else g.fillStyle(MATERIALS[id].color, 1).fillTriangle(0, -9, 7, 0, 0, 9).fillTriangle(0, -9, -7, 0, 0, 9).lineStyle(1, 0x3a2410, 0.8).strokeTriangle(0, -9, 7, 0, 0, 9);
@@ -75,7 +85,7 @@ export class WorkshopScene extends Phaser.Scene {
   private setTab(t: Tab): void {
     this.tab = t;
     const b = this.tabButtons.get(t)!;
-    this.tabMarker.clear().fillStyle(0xffc870, 0.4).fillRoundedRect(b.x - 98, b.y - 28, 196, 56, 14);
+    this.tabMarker.clear().fillStyle(0xffc870, 0.4).fillRoundedRect(b.x - 91, b.y - 28, 182, 56, 14);
     this.render();
   }
 
@@ -83,7 +93,8 @@ export class WorkshopScene extends Phaser.Scene {
     this.body.removeAll(true);
     this.refreshCounts();
     if (this.tab === 'craft') this.renderCraft();
-    else this.renderGear();
+    else if (this.tab === 'gear') this.renderTracks(GEAR, this.state.gear as Record<string, number>, 'Bonuses apply to every raid.');
+    else this.renderTracks(KIT, this.state.kit as Record<string, number>, 'Your kit for delving the Undercroft.');
   }
 
   private refreshCounts(): void {
@@ -120,7 +131,7 @@ export class WorkshopScene extends Phaser.Scene {
 
   private renderCraft(): void {
     this.header([['PIECE', PX + 130], ['MATERIALS', PX + 640], ['', 0]]);
-    this.body.add(txt(this, PX + PW - 60, ROW_Y - 44, `Shelves: ${this.state.inventory.length}/${MAX_INVENTORY}`, 15, INK_SOFT, { fontStyle: 'italic' }).setOrigin(1, 0));
+    this.body.add(txt(this, PX + PW - 60, ROW_Y - 44, `Shelves: ${this.state.inventory.length}/${shelfCapacity(this.state)}`, 15, INK_SOFT, { fontStyle: 'italic' }).setOrigin(1, 0));
     RECIPES.forEach((r, i) => {
       const y = ROW_Y + 16 + i * ROW_H;
       const preview = PREVIEWS.get(r.id) ?? PREVIEWS.set(r.id, forgeItem(r.typeId, r.rarity, r.name, WORKSHOP_MAKER)).get(r.id)!;
@@ -145,12 +156,13 @@ export class WorkshopScene extends Phaser.Scene {
     });
   }
 
-  private renderGear(): void {
+  private renderTracks(defs: Track[], levels: Record<string, number>, note: string): void {
     this.header([['GEAR', PX + 60], ['LEVEL', PX + 470], ['NEXT UPGRADE COSTS', PX + 640]]);
-    this.body.add(txt(this, PX + PW - 60, ROW_Y - 44, 'Bonuses apply to every raid.', 15, INK_SOFT, { fontStyle: 'italic' }).setOrigin(1, 0));
-    GEAR.forEach((g, i) => {
-      const y = ROW_Y + 22 + i * (ROW_H + 8);
-      const lv = gearLevel(this.state, g.id);
+    this.body.add(txt(this, PX + PW - 60, ROW_Y - 44, note, 15, INK_SOFT, { fontStyle: 'italic' }).setOrigin(1, 0));
+    const step = defs.length > 5 ? 66 : ROW_H + 8;
+    defs.forEach((g, i) => {
+      const y = ROW_Y + 22 + i * step;
+      const lv = levels[g.id] ?? 0;
       const maxed = lv >= g.max;
       this.body.add(head(this, PX + 60, y - 22, g.name, 19, INK));
       this.body.add(txt(this, PX + 60, y + 4, lv ? `Now: ${g.effect(lv)}` : 'Not yet owned', 16, lv ? '#2f5e24' : INK_FAINT, { fontStyle: lv ? '600' : 'italic' }));
@@ -166,7 +178,7 @@ export class WorkshopScene extends Phaser.Scene {
       const ok = !maxed && canAfford(this.state, g.cost(lv + 1));
       const b = new Button(this, PX + PW - 120, y, {
         w: 150, h: 44, label: maxed ? 'Maxed' : lv ? 'Upgrade' : 'Buy', size: 17, variant: ok ? 'green' : undefined,
-        onClick: () => this.doUpgrade(i),
+        onClick: () => this.doUpgrade(g, levels),
       });
       b.setEnabled(ok);
       this.body.add(b);
@@ -182,11 +194,10 @@ export class WorkshopScene extends Phaser.Scene {
     this.render();
   }
 
-  private doUpgrade(i: number): void {
-    const g = GEAR[i];
-    if (!upgradeGear(this.state, g)) return;
+  private doUpgrade(g: Track, levels: Record<string, number>): void {
+    if (!upgradeIn(this.state, levels, g)) return;
     save(this.state);
-    floatText(this, WIDTH / 2, 300, `${g.name}: ${g.effect(gearLevel(this.state, g.id))}`, '#b8f08a', 24);
+    floatText(this, WIDTH / 2, 300, `${g.name}: ${g.effect(levels[g.id] ?? 0)}`, '#b8f08a', 24);
     this.cameras.main.flash(250, 255, 220, 150);
     this.render();
   }

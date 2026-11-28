@@ -112,13 +112,23 @@ export function generateSeller(reputation: number): Customer {
   };
 }
 
-export function generateBuyer(reputation: number, item: Item): Customer {
+export function generateBuyer(reputation: number, item: Item, priceMult = 1): Customer {
   const gv = genuineValue(item);
   const patience = randInt(3, 5);
   return {
     id: uid(), name: makeName(), personality: 'honest', intent: 'buy', look: makeLook('honest'),
     patience, maxPatience: patience, item, ask: 0, minAccept: 0,
-    willingness: Math.max(2, Math.round(gv * rand(1.05, 1.35) * (0.9 + reputation / 500))),
+    willingness: Math.max(2, Math.round(gv * rand(1.05, 1.35) * (0.9 + reputation / 500) * priceMult)),
     savvy: rand(0.25, 0.7),
   };
+}
+
+/** A well-dressed auction-house collector: frock coats, top hats and monocles. */
+export function generateBidderLook(): Look {
+  const look = makeLook('honest');
+  if (look.outfit === 'apron') look.outfit = 'frock';
+  if (chance(0.5)) look.hat = 'top';
+  look.monocle = chance(0.35);
+  look.shifty = false;
+  return look;
 }

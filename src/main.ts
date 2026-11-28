@@ -14,6 +14,9 @@ import { ShopScene } from './scenes/ShopScene';
 import { SummaryScene } from './scenes/SummaryScene';
 import { TitleScene } from './scenes/TitleScene';
 import { WorkshopScene } from './scenes/WorkshopScene';
+import { UpgradesScene } from './scenes/UpgradesScene';
+import { ExpeditionScene } from './scenes/ExpeditionScene';
+import { AuctionScene } from './scenes/AuctionScene';
 import { HEIGHT, WIDTH, ZOOM } from './theme';
 import { setWorld } from './world';
 import { World } from './world/World';
@@ -43,7 +46,7 @@ loadFonts().then(() => {
       height: HEIGHT * ZOOM,
     },
     input: { activePointers: 2 },
-    scene: [BootScene, TitleScene, CreatorScene, ShopScene, InspectScene, RaidScene, SummaryScene, WorkshopScene, GalleryScene],
+    scene: [BootScene, TitleScene, CreatorScene, ShopScene, InspectScene, RaidScene, SummaryScene, WorkshopScene, UpgradesScene, ExpeditionScene, AuctionScene, GalleryScene],
   });
 
   const sync = () => world.setRect(game.canvas.getBoundingClientRect());
@@ -58,3 +61,8 @@ loadFonts().then(() => {
   Object.assign(window as object, { game, world });
   if (import.meta.env.DEV) void import('./dev/castPreview');
 });
+
+// Installable web app: cache the game for offline play (not in dev, and not inside the desktop/mobile shells).
+if (import.meta.env.PROD && 'serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => void navigator.serviceWorker.register('./sw.js').catch(() => undefined));
+}

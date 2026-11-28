@@ -7,13 +7,14 @@ import { TIPS, say } from '../game/dialogue';
 import { buyerRespond, sellerRespond, type HaggleResult } from '../game/haggle';
 import { CHECKS, checkResult, estimateValue, isSuspect, type CheckId, type Item } from '../game/items';
 import { chance, pick } from '../game/rng';
-import { MAX_INVENTORY, changeRep, load, newGame, save, type GameState } from '../game/state';
+import { changeRep, load, newGame, save, type GameState } from '../game/state';
 import { INK, INK_FAINT, INK_SOFT, RARITY } from '../theme';
 import { DialogBox } from '../ui/DialogBox';
 import { Hud } from '../ui/Hud';
 import { Ledger } from '../ui/Ledger';
 import { fitWidth, floatText, head, txt } from '../ui/text';
 import { world } from '../world';
+import { buyerBonus, buyerChanceBonus, customersPerDay, extraPatience, hasApprentice, shelfCapacity, upgradeLevel } from '../game/upgrades';
 import { setupCamera } from './camera';
 import type { InspectData } from './InspectScene';
 
@@ -44,6 +45,9 @@ export class ShopScene extends Phaser.Scene {
 
     setupCamera(this);
     const w = world();
+    this.state.customersPerDay = customersPerDay(this.state);
+    w.setShelfCapacity(shelfCapacity(this.state));
+    w.setLampLevel(upgradeLevel(this.state, 'lamps'));
     w.setKeeper(this.state.player.look);
     w.setStock(this.state.inventory);
     w.clearCounterItem();
@@ -86,9 +90,12 @@ export class ShopScene extends Phaser.Scene {
     s.customerIndex++;
     this.hud.set(s);
 
-    const full = s.inventory.length >= MAX_INVENTORY;
-    const wantsBuy = s.inventory.length > 0 && (full || chance(0.38 + s.reputation / 400));
-    const c = wantsBuy ? generateBuyer(s.reputation, pick(s.inventory)) : generateSeller(s.reputation);
+    const full = s.inventory.length >= shelfCapacity(s);
+    const wantsBuy = s.inventory.length > 0 && (full || chance(0.38 + s.reputation / 400 + buyerChanceBonus(s)));
+    const c = wantsBuy ? generateBuyer(s.reputation, pick(s.inventory), buyerBonus(s)) : generateSeller(s.reputation);
+    const tea = extraPatience(s);
+    c.patience += tea;
+    c.maxPatience += tea;
     this.customer = c;
     world().spawnCustomer(c.look, () => {
       if (this.customer === c && this.scene.isActive()) this.greet(c);
@@ -108,6 +115,17 @@ export class ShopScene extends Phaser.Scene {
         onPayAsk: () => this.buyItem(c.ask),
         onDecline: () => this.onDecline(),
       });
+      // The apprentice reads the hallmark while you chat (free: costs no patience).
+      if (hasApprentice(this.state) && c.item.known.mark === undefined) {
+        this.time.delayedCall(900, () => {
+          if (this.customer !== c || this.busy) return;
+          const res = checkResult(c.item, 'mark');
+          c.item.known.mark = res.ok;
+          this.ledger.showCheckResult('mark', res);
+          this.flashCard(res.ok);
+          floatText(this, FLOAT_X, FLOAT_Y, 'Apprentice: hallmark read', res.ok ? '#b8f08a' : '#ffa08a', 20);
+        });
+      }
     } else {
       world().setStockDimmed(c.item.id, true);
       this.dialog.say(c.name, say('buyer.greet', { item: c.item.name }));

@@ -85,7 +85,7 @@ export class TitleScene extends Phaser.Scene {
       }));
     }
 
-    txt(this, WIDTH / 2, HEIGHT - 26, 'Prototype v0.2', 15, '#8a7458').setOrigin(0.5);
+    txt(this, WIDTH / 2, HEIGHT - 26, 'Prototype v0.5', 15, '#8a7458').setOrigin(0.5);
     this.cameras.main.fadeIn(600, 0, 0, 0);
   }
 }

@@ -2,9 +2,10 @@ import type { Look } from './customers';
 import type { Item } from './items';
 import type { MaterialBag } from './materials';
 import type { GearLevels } from './workshop';
+import type { KitLevels } from './expedition';
+import { customersPerDay, upkeep, type ShopUpgrades } from './upgrades';
 import { clamp } from './rng';
 
-export const MAX_INVENTORY = 12;
 const SAVE_KEY = 'gilded-gear-save-v1';
 
 export interface DayLog {
@@ -49,6 +50,13 @@ export interface GameState {
   raids: { fought: number; won: number };
   /** Permanent raid gear bought in the Workshop. */
   gear: GearLevels;
+  /** Shop and business upgrades. */
+  upgrades: ShopUpgrades;
+  /** Expedition kit (lantern, lockpicks, armour...). */
+  kit: KitLevels;
+  expeditions: { delves: number; deepest: number };
+  /** Market Events: auctions attended, best price fetched, and the day of the last fair. */
+  fairs: { attended: number; best: number; lastDay: number };
 }
 
 export function freshLog(s: Pick<GameState, 'gold' | 'reputation'>): DayLog {
@@ -59,12 +67,16 @@ export function newGame(): GameState {
   const base = { gold: 600, reputation: 40 };
   return {
     version: 1, player: defaultPlayer(), day: 1, ...base, inventory: [], customersPerDay: 8, customerIndex: 0, log: freshLog(base),
-    materials: {}, raids: { fought: 0, won: 0 }, gear: {},
+    materials: {}, raids: { fought: 0, won: 0 }, gear: {}, upgrades: {}, kit: {},
+    expeditions: { delves: 0, deepest: 0 }, fairs: { attended: 0, best: 0, lastDay: 0 },
   };
 }
 
+/** Ends the night: pays the upkeep and opens the next day. */
 export function startNextDay(s: GameState): void {
+  s.gold = Math.max(0, s.gold - upkeep(s));
   s.day += 1;
+  s.customersPerDay = customersPerDay(s);
   s.customerIndex = 0;
   s.log = freshLog(s);
 }
@@ -91,6 +103,10 @@ export function load(): GameState | null {
     s.materials ??= {};
     s.raids ??= { fought: 0, won: 0 };
     s.gear ??= {};
+    s.upgrades ??= {};
+    s.kit ??= {};
+    s.expeditions ??= { delves: 0, deepest: 0 };
+    s.fairs ??= { attended: 0, best: 0, lastDay: 0 };
     return s;
   } catch {
     return null;
