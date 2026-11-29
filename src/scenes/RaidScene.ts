@@ -5,6 +5,7 @@ import { RES } from '../art/canvas';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
 import { MATERIALS, MATERIAL_ORDER, addMaterials, type MaterialBag } from '../game/materials';
 import { load, newGame, save, startNextDay, type GameState } from '../game/state';
+import { gainXp, XP } from '../game/progression';
 import { BOSS_NAME, RAID_LENGTH } from '../raid/RaidWorld';
 import { upgradeText, upgradeTitle, type Upgrade } from '../raid/weapons';
 import { GOLD_TEXT, HEIGHT, INK, INK_SOFT, WIDTH } from '../theme';
@@ -306,6 +307,7 @@ export class RaidScene extends Phaser.Scene {
     raid.paused = true;
     sfx(victory ? 'fanfare' : 'defeat');
     const st = raid.stats;
+    gainXp(this.state, XP.raid(victory));
     const fraction = victory ? 1 : 0.5;
     const kept = addMaterials({}, st.loot, fraction);
     this.openModal((c) => {

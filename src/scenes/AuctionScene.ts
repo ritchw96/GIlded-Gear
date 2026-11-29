@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { sfx } from '../audio/sfx';
 import { recordSale } from '../game/charter';
+import { gainXp, XP } from '../game/progression';
 import { playMusic } from '../audio/music';
 import { RES } from '../art/canvas';
 import { createItemView } from '../art/itemArt';
@@ -246,6 +247,7 @@ export class AuctionScene extends Phaser.Scene {
     s.inventory = s.inventory.filter((i) => i.id !== it.id);
     s.fairs.best = Math.max(s.fairs.best, this.price);
     recordSale(s, this.price);
+    gainXp(s, XP.lot(this.price));
     changeRep(s, it.isFake ? -4 : it.rarity >= 2 ? 2 + it.rarity : 1);
     this.results.push({ item: it, outcome: 'sold', price: this.price, buyer: buyer.name });
     sfx('sell');

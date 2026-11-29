@@ -94,6 +94,12 @@ Working title. Living document: update as decisions change.
    - **Playtest fixes**: an automated nine-day play-through of the real scenes found the first instalment too steep for players who spend on stock (now 300g); audio levels were measured and evened out (quieter gavel, fork and door bell; raid music down, Undercroft music up).
    - **Release builds**: the Android workflow also produces a release-signed APK and an AAB when signing secrets are configured. See `RELEASING.md`.
 
+10. ✅ Shop levels, raid balance and model fixes (v0.8):
+   - **Shop level** (`src/game/progression.ts`): experience from purchases (3), sales (a tenth of the price), forgeries turned away (10), lots sold at the Fair, delves and raids. Ten levels; the HUD and the evening ledger show progress, and closing time announces each new level and what it unlocks. **Delve the Undercroft opens at level 2, the Grand Aether Fair at 3, Raid the Foundry at 4**; the Window Display and Tea Service at 2, the Apprentice at 4, the Tuning Fork at 5 and the Gear Gauge at 6; from level 7 buyers pay 1% more per level. In the sim a good player reaches level 2 on day 2-3, level 4 around day 5-8 and level 10 around day 30. Old saves start at level 4 so no mode is taken away.
+   - **Raid Mode eased**: spawns start at 0.7/s and reach ~4.3/s by the boss (was 1.1 rising to 9.2), at most 140 monsters at once (was 230), monsters toughen to x1.8 instead of x2.4, the Steam Pistol fires faster and harder, early levels come quicker, 120 starting health, longer invulnerability after a hit, and a slightly softer Brass Behemoth. A simple bot that only dodges now survives to the boss.
+   - **Item models**: hallmarks and sigils sit properly on every piece (curved bands on the songbird plinth and lantern base, the watch caseback, below the goggles' strap, a plaque on the flask's glass, the dagger's ricasso), text is always upright, and the loupe/lamp focus now centres on the spot instead of just turning towards it.
+   - **Android CI**: dropped the failing setup-android step (the runners ship with the SDK) and moved to the current action versions.
+
 ## Open Questions
 - Monetisation (premium vs. free).
 - After the Charter: a rival shop, seasonal events, or a score for endless play.

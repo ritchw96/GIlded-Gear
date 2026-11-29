@@ -6,6 +6,7 @@ import { checksFor, estimateValue, genuineValue } from '../../src/game/items';
 import { COMMISSION, isFairNight, makeBidders, MAX_LOTS, valueLot } from '../../src/game/market';
 import { chance, pick, randInt, weighted } from '../../src/game/rng';
 import { lootItem } from '../../src/game/expedition';
+import { gainXp, shopLevel, unlocked, upgradeUnlocked, XP } from '../../src/game/progression';
 import { changeRep, newGame, startNextDay, type GameState } from '../../src/game/state';
 import {
   buyerBonus, buyerChanceBonus, buyUpgrade, customersPerDay, extraPatience, hasApprentice, SHOP_UPGRADES, shelfCapacity, tools, upkeep,
@@ -51,7 +52,7 @@ function seller(s: GameState, st: Strategy, c: Customer): void {
       }
     }
   }
-  if (Object.values(item.known).some((v) => v === false)) { s.log.fakesSpotted++; return; }
+  if (Object.values(item.known).some((v) => v === false)) { s.log.fakesSpotted++; if (item.isFake) gainXp(s, XP.forgery); return; }
   if (s.inventory.length >= shelfCapacity(s)) return;
   const est = estimateValue(item);
   let offer = Math.round(est * st.open);
@@ -64,6 +65,7 @@ function seller(s: GameState, st: Strategy, c: Customer): void {
       s.gold -= r.price;
       item.paid = r.price;
       s.inventory.push(item);
+      gainXp(s, XP.buy);
       s.log.bought++;
       s.log.spent += r.price;
       if (item.isFake) s.log.fakesBought++;
@@ -87,6 +89,7 @@ function buyer(s: GameState, st: Strategy, c: Customer): void {
     if (price) {
       if (item.isFake && chance(c.savvy)) { changeRep(s, -8); return; }
       s.gold += price;
+      gainXp(s, XP.sale(price));
       s.inventory = s.inventory.filter((i) => i.id !== item.id);
       s.log.sold++;
       s.log.earned += price;
@@ -109,6 +112,7 @@ function fair(s: GameState): number {
     const price = Math.round(limits[1] * (1 - COMMISSION));
     if (price < estimateValue(item)) continue;
     s.gold += price;
+    gainXp(s, XP.lot(price));
     total += price;
     s.inventory = s.inventory.filter((i) => i !== item);
   }
@@ -122,6 +126,7 @@ function delve(s: GameState): void {
   let n = weighted([[1, 30], [2, 40], [3, 22], [4, 8]]);
   if (chance(0.2)) n = 1;
   s.gold += randInt(20, 60) * (depth + 1);
+  gainXp(s, XP.delve(depth + 1));
   for (let i = 0; i < n; i++) {
     const it = lootItem(depth);
     if (s.inventory.length < shelfCapacity(s)) s.inventory.push(it);
@@ -132,7 +137,7 @@ function delve(s: GameState): void {
 function buyUpgrades(s: GameState): void {
   for (;;) {
     const options = SHOP_UPGRADES.map((u) => ({ u, next: (s.upgrades[u.id] ?? 0) + 1 }))
-      .filter(({ u, next }) => next <= u.max)
+      .filter(({ u, next }) => next <= u.max && upgradeUnlocked(s, u.id))
       .map(({ u, next }) => ({ u, cost: u.cost(next) }))
       .sort((a, b) => a.cost - b.cost);
     const o = options[0];
@@ -144,11 +149,11 @@ function buyUpgrades(s: GameState): void {
   }
 }
 
-interface Result { gold: number[]; net: number[]; rep: number[]; stock: number[]; ruined: number; won: boolean; fakes: number }
+interface Result { gold: number[]; net: number[]; rep: number[]; lvl: number[]; stock: number[]; ruined: number; won: boolean; fakes: number }
 
 function run(st: Strategy, days: number): Result {
   const s = newGame();
-  const r: Result = { gold: [], net: [], rep: [], stock: [], ruined: 0, won: false, fakes: 0 };
+  const r: Result = { gold: [], net: [], rep: [], lvl: [], stock: [], ruined: 0, won: false, fakes: 0 };
   for (let d = 0; d < days; d++) {
     for (let i = 0; i < s.customersPerDay; i++) {
       const full = s.inventory.length >= shelfCapacity(s);
@@ -160,13 +165,14 @@ function run(st: Strategy, days: number): Result {
     }
     r.fakes += s.log.fakesBought;
     let late = false;
-    if (st.fairs && isFairNight(s) && s.inventory.length) fair(s);
-    else if (st.delves) { delve(s); late = true; }
+    if (st.fairs && unlocked(s, 'fair') && isFairNight(s) && s.inventory.length) fair(s);
+    else if (st.delves && unlocked(s, 'delve')) { delve(s); late = true; }
     if (st.upgrades) buyUpgrades(s);
     const stockValue = s.inventory.reduce((a, i) => a + genuineValue(i) * (i.isFake ? 0 : 1), 0);
     r.gold.push(s.gold);
     r.net.push(s.gold + stockValue);
     r.rep.push(s.reputation);
+    r.lvl.push(shopLevel(s));
     r.stock.push(s.inventory.length);
     startNextDay(s, { late });
     if (s.story.foreclosed) { r.ruined = s.day - 1; break; }
@@ -180,7 +186,7 @@ const RUNS = Number(process.argv[3] ?? 200);
 console.log(`Upkeep day 1 ${upkeep(newGame())}g. Debt schedule: ${DEBT_SCHEDULE.map((d) => `day ${d.day}: ${d.amount}g`).join(', ')}\n`);
 for (const st of STRATEGIES) {
   const results = Array.from({ length: RUNS }, () => run(st, DAYS));
-  const at = (d: number, k: 'gold' | 'net' | 'rep') => {
+  const at = (d: number, k: 'gold' | 'net' | 'rep' | 'lvl') => {
     const vals = results.map((r) => r[k][d - 1]).filter((v) => v !== undefined).sort((a, b) => a - b);
     return vals.length ? `${vals[Math.floor(vals.length / 2)]}` : '—';
   };
@@ -191,7 +197,7 @@ for (const st of STRATEGIES) {
     (ruinDays.length ? ` (median day ${ruinDays[Math.floor(ruinDays.length / 2)]})` : '') +
     `  debt cleared ${((won / RUNS) * 100).toFixed(0)}%  fakes bought/run ${(results.reduce((a, r) => a + r.fakes, 0) / RUNS).toFixed(1)}`);
   console.log('   day      ' + [1, 3, 5, 10, 15, 20, 25, 30, 40].filter((d) => d <= DAYS).map((d) => `${d}`.padStart(7)).join(''));
-  for (const k of ['gold', 'net', 'rep'] as const) {
+  for (const k of ['gold', 'net', 'rep', 'lvl'] as const) {
     console.log(`   ${k.padEnd(9)}` + [1, 3, 5, 10, 15, 20, 25, 30, 40].filter((d) => d <= DAYS).map((d) => at(d, k).padStart(7)).join(''));
   }
 }

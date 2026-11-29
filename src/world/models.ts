@@ -275,15 +275,35 @@ class Builder {
     this.lights.push(l);
   }
 
-  /** Places a hotspot plane at pos, facing along normal. */
-  plate(tex: THREE.Texture, w: number, h: number, pos: THREE.Vector3, normal: THREE.Vector3, sigil: boolean): THREE.Mesh {
+  /**
+   * Places a hotspot plane at pos, facing along normal. up is the direction the top of the text points
+   * (defaults to world up; pass another for plates lying flat, where world up is undefined).
+   */
+  plate(tex: THREE.Texture, w: number, h: number, pos: THREE.Vector3, normal: THREE.Vector3, sigil: boolean, up = new THREE.Vector3(0, 1, 0)): THREE.Mesh {
     const mat = sigil
       ? new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
       : new THREE.MeshStandardMaterial({ map: tex, metalness: 0.85, roughness: 0.35 });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     m.position.copy(pos).addScaledVector(normal, 0.006);
+    m.up.copy(up);
     m.lookAt(m.position.clone().add(normal));
     m.userData.hotspot = sigil ? 'sigil' : 'hallmark';
+    this.group.add(m);
+    return m;
+  }
+
+  /**
+   * A hallmark band wrapped around a round surface (a plinth or base), so it sits flush instead of floating
+   * off the curve. Built facing +Z, then turned to the front or back; rTop/rBottom follow a tapered side.
+   */
+  curvedPlate(tex: THREE.Texture, rTop: number, rBottom: number, w: number, h: number, y: number, back: boolean): THREE.Mesh {
+    const r = (rTop + rBottom) / 2;
+    const th = w / r;
+    const geo = new THREE.CylinderGeometry(rTop + 0.006, rBottom + 0.006, h, 24, 1, true, -th / 2, th);
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, metalness: 0.85, roughness: 0.35 }));
+    m.position.y = y;
+    m.rotation.y = back ? Math.PI : 0;
+    m.userData.hotspot = 'hallmark';
     this.group.add(m);
     return m;
   }
@@ -337,8 +357,8 @@ export function buildItemModel(item: Item): ItemModel {
       if (isWatch) for (let i = 0; i < 9; i++) B.mesh(new THREE.TorusGeometry(0.07, 0.022, 8, 16), gold, [-0.12 - i * 0.13, 1.42 + Math.sin(i * 0.5) * 0.05, 0], [0, i % 2 ? Math.PI / 2 : 0, 0]);
       // Engraved caseback
       B.mesh(new THREE.CircleGeometry(0.9, 64), B.metal('gold', 0.4), [0, 0, -0.2], [0, Math.PI, 0]);
-      hallmarkMesh = back ? B.plate(htex, 0.8, 0.28, V(0, -0.1, -0.2), V(0, 0, -1), false) : B.plate(htex, 0.6, 0.21, V(0, -0.45, 0.17), V(0, 0, 1), false);
-      sigilMesh = B.plate(stex, 0.7, 0.7, back ? V(0, 0.1, 0.22) : V(0, 0.1, -0.2), V(0, 0, back ? 1 : -1), true);
+      hallmarkMesh = B.plate(htex, 0.8, 0.28, V(0, back ? -0.32 : 0.32, -0.2), V(0, 0, -1), false);
+      sigilMesh = B.plate(stex, 0.46, 0.46, V(0, back ? 0.36 : -0.36, -0.2), V(0, 0, -1), true);
       if (item.rarity >= 1 && isWatch) B.mesh(new THREE.SphereGeometry(0.08, 16, 12), B.glowMat(1.5), [0, 1.0, 0.13]);
       break;
     }
@@ -356,13 +376,13 @@ export function buildItemModel(item: Item): ItemModel {
       B.mesh(new THREE.ConeGeometry(0.78, 0.5, 48), copper, [0, 0.75, 0]);
       B.mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.08, 48), copper, [0, 0.5, 0]);
       B.mesh(new THREE.TorusGeometry(0.16, 0.045, 10, 24), copper, [0, 1.12, 0]);
-      hallmarkMesh = B.plate(htex, 0.56, 0.2, V(0, -1.0, back ? -0.77 : 0.77), V(0, 0, back ? -1 : 1), false);
+      hallmarkMesh = B.curvedPlate(htex, 0.727, 0.793, 0.56, 0.18, -1.0, back);
       sigilMesh = B.plate(stex, 0.5, 0.5, V(0, 0.68, back ? 0.5 : -0.5), V(0, 0.55, back ? 0.85 : -0.85).normalize(), true);
       break;
     }
     case 'bird': {
       const copper = B.metal('copper');
-      B.mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.12, 40), gold, [0, -1.25, 0]);
+      B.mesh(new THREE.CylinderGeometry(0.62, 0.68, 0.26, 48), gold, [0, -1.25, 0]);
       B.mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.6, 8), gold, [0, -0.95, 0]);
       const body = B.mesh(new THREE.SphereGeometry(0.62, 32, 24), gold, [0, -0.25, 0]);
       body.scale.set(1.3, 0.85, 0.85);
@@ -380,9 +400,10 @@ export function buildItemModel(item: Item): ItemModel {
       }
       B.mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.3, 8), gold, [-0.2, 0.42, 0]);
       for (const z of [0.12, -0.12]) B.mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 16), gold, [-0.2, 0.62, z], [0, Math.PI / 2, 0]);
-      hallmarkMesh = B.plate(htex, 0.56, 0.2, V(0, -1.185, 0.15), V(0, 1, 0), false);
-      if (!back) hallmarkMesh.position.z = -0.15;
-      sigilMesh = B.plate(stex, 0.45, 0.45, V(0.55, -0.32, 0.43), V(0.4, -0.1, 0.9).normalize(), true);
+      hallmarkMesh = B.curvedPlate(htex, 0.63, 0.67, 0.56, 0.17, -1.25, back);
+      // On the bird's breast, sitting on the ellipsoid's surface.
+      const n = V(0.55 / (0.806 * 0.806), (-0.32 + 0.25) / (0.527 * 0.527), 0.38 / (0.527 * 0.527)).normalize();
+      sigilMesh = B.plate(stex, 0.34, 0.34, V(0.55, -0.32, 0.38), n, true);
       break;
     }
     case 'dagger': {
@@ -409,9 +430,9 @@ export function buildItemModel(item: Item): ItemModel {
       for (let i = 0; i < 5; i++) B.mesh(new THREE.TorusGeometry(0.088, 0.012, 6, 16), gold, [0, -0.45 - i * 0.11, 0], [Math.PI / 2, 0, 0.3]);
       B.mesh(new THREE.SphereGeometry(0.15, 24, 16), gold, [0, -1.05, 0]);
       B.mesh(new THREE.SphereGeometry(0.075, 16, 12), B.glowMat(1.8), [0, -1.05, 0.12]);
-      hallmarkMesh = B.plate(htex, 0.24, 0.085, V(0, -0.18, back ? -0.045 : 0.045), V(0, 0, back ? -1 : 1), false);
-      hallmarkMesh.rotation.z += Math.PI / 2;
-      sigilMesh = B.plate(stex, 0.2, 0.2, V(0, 0.15, back ? 0.046 : -0.046), V(0, 0, back ? 1 : -1), true);
+      // Runs along the blade (text up = towards the edge), between the guard and the runes.
+      hallmarkMesh = B.plate(htex, 0.24, 0.085, V(0, -0.13, back ? -0.046 : 0.046), V(0, 0, back ? -1 : 1), false, V(back ? 1 : -1, 0, 0));
+      sigilMesh = B.plate(stex, 0.16, 0.16, V(0, 1.12, back ? 0.047 : -0.047), V(0, 0, back ? 1 : -1), true);
       B.group.rotation.z = -0.25;
       break;
     }
@@ -430,10 +451,9 @@ export function buildItemModel(item: Item): ItemModel {
       }
       B.mesh(new THREE.BoxGeometry(0.24, 0.12, 0.14), gold, [0, 0, 0.05]);
       if (item.rarity >= 1) B.mesh(new THREE.TorusGeometry(0.16, 0.04, 8, 24), gold, [1.0, 0.45, 0.15]);
-      hallmarkMesh = B.plate(htex, 0.5, 0.18, V(back ? -0.56 : 0.56, -0.05, back ? -0.185 : 0.2), V(0, 0, back ? -1 : 1), false);
-      if (!back) hallmarkMesh.position.y = -0.62;
-      sigilMesh = B.plate(stex, 0.4, 0.4, V(0.56, 0, back ? -0.185 : -0.185), V(0, 0, -1), true);
-      if (back) sigilMesh.position.x = 0.56;
+      // On the back of the eyecups, below and above the head strap (which crosses their middle).
+      hallmarkMesh = B.plate(htex, 0.42, 0.15, V(back ? -0.56 : 0.56, -0.31, -0.185), V(0, 0, -1), false);
+      sigilMesh = B.plate(stex, 0.26, 0.26, V(back ? 0.56 : -0.56, 0.32, -0.185), V(0, 0, -1), true);
       break;
     }
     case 'flask': {
@@ -449,11 +469,13 @@ export function buildItemModel(item: Item): ItemModel {
       B.mesh(new THREE.SphereGeometry(0.17, 16, 12), B.mat(0xa82a20, { roughness: 0.4 }), [0, 1.36, 0]).scale.set(1.2, 0.6, 1.2);
       B.mesh(new THREE.TorusGeometry(0.24, 0.05, 10, 32), gold, [0, 0.52, 0], [Math.PI / 2, 0, 0]);
       for (let i = 0; i < 3; i++) B.mesh(new THREE.TorusGeometry(0.86, 0.03, 8, 64, Math.PI), gold, [0, -0.25, 0], [0, (i / 3) * Math.PI, Math.PI]);
-      const plaque = B.mesh(new THREE.BoxGeometry(0.6, 0.24, 0.04), gold, [0, -0.95, back ? -0.55 : 0.55]);
-      plaque.rotation.x = back ? 0.6 : -0.6;
+      // A brass plaque on the lower curve of the bowl, 35 degrees below the equator.
       const pn = V(0, -Math.sin(0.6), back ? -Math.cos(0.6) : Math.cos(0.6));
+      const plaque = B.mesh(new THREE.BoxGeometry(0.6, 0.24, 0.04), gold);
+      plaque.position.set(0, -0.25, 0).addScaledVector(pn, 0.8);
+      plaque.lookAt(plaque.position.clone().add(pn));
       hallmarkMesh = B.plate(htex, 0.54, 0.19, plaque.position.clone().addScaledVector(pn, 0.02), pn, false);
-      sigilMesh = B.plate(stex, 0.6, 0.6, V(0, -0.15, back ? 0.83 : -0.83), V(0, 0, back ? 1 : -1), true);
+      sigilMesh = B.plate(stex, 0.5, 0.5, V(0, -0.15, back ? 0.82 : -0.82), V(0, 0, back ? 1 : -1), true);
       break;
     }
   }

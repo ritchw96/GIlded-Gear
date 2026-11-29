@@ -1,4 +1,5 @@
 import type { ToolSet } from './items';
+import { renownBonus, upgradeUnlocked } from './progression';
 import type { GameState } from './state';
 
 /** Permanent improvements to the shop itself, bought with gold from the day summary. */
@@ -65,7 +66,7 @@ export function customersPerDay(s: GameState): number {
 
 /** Multiplier on what buyers are willing to pay. */
 export function buyerBonus(s: GameState): number {
-  return 1 + 0.08 * upgradeLevel(s, 'lamps');
+  return (1 + 0.08 * upgradeLevel(s, 'lamps')) * renownBonus(s);
 }
 
 export function buyerChanceBonus(s: GameState): number {
@@ -92,7 +93,7 @@ export function upkeep(s: GameState): number {
 
 export function buyUpgrade(s: GameState, u: ShopUpgradeDef): boolean {
   const next = upgradeLevel(s, u.id) + 1;
-  if (next > u.max || s.gold < u.cost(next)) return false;
+  if (next > u.max || s.gold < u.cost(next) || !upgradeUnlocked(s, u.id)) return false;
   s.gold -= u.cost(next);
   s.upgrades[u.id] = next;
   s.customersPerDay = customersPerDay(s);

@@ -3,6 +3,7 @@ import { RES } from '../art/canvas';
 import { coinTexture, gaugeTexture, hudTexture } from '../art/uiArt';
 import type { GameState } from '../game/state';
 import { nextInstalment } from '../game/story';
+import { levelProgress, shopLevel } from '../game/progression';
 import { shelfCapacity } from '../game/upgrades';
 import { FONT_TITLE, GOLD_TEXT } from '../theme';
 import { floatText, txt } from './text';
@@ -55,7 +56,9 @@ export class Hud {
     this.dayText.setText(`Day ${s.day}`);
     const n = nextInstalment(s);
     const left = n ? n.day - s.day : 0;
-    this.debtText.setText(n ? `Debt: ${n.amount}g due ${left <= 0 ? 'tonight' : left === 1 ? 'tomorrow night' : `on day ${n.day}`}` : '');
+    const lp = levelProgress(s);
+    const lvl = `Shop level ${shopLevel(s)}${lp.need ? ` (${lp.into}/${lp.need})` : ''}`;
+    this.debtText.setText(n ? `${lvl}  ·  Debt: ${n.amount}g due ${left <= 0 ? 'tonight' : left === 1 ? 'tomorrow night' : `on day ${n.day}`}` : lvl);
     this.debtText.setColor(n && left <= 1 ? '#ffb08a' : '#f0d58a');
     this.customerText.setText(`Customer ${s.customerIndex} of ${s.customersPerDay}  ·  Stock ${s.inventory.length}/${shelfCapacity(s)}`);
 

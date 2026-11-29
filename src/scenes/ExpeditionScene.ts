@@ -13,6 +13,7 @@ import { estimateValue, type Item } from '../game/items';
 import { addMaterials, type MaterialBag } from '../game/materials';
 import { chance, pick, randInt } from '../game/rng';
 import { load, newGame, save, startNextDay, type GameState } from '../game/state';
+import { gainXp, XP } from '../game/progression';
 import { shelfCapacity } from '../game/upgrades';
 import { GOLD_TEXT, HEIGHT, INK, INK_FAINT, INK_SOFT, RARITY, WIDTH } from '../theme';
 import { Button } from '../ui/Button';
@@ -758,6 +759,7 @@ export class ExpeditionScene extends Phaser.Scene {
     s.expeditions.delves++;
     if (outcome === 'victory') s.stats.wardens++;
     s.expeditions.deepest = Math.max(s.expeditions.deepest, r.depth + 1);
+    gainXp(s, XP.delve(r.depth + 1));
     save(s);
 
     this.openModal((c) => {

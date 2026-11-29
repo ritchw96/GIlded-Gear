@@ -23,6 +23,9 @@ export class Inspector {
   private targetPitch = 0.12;
   private dist = 7;
   private targetDist = 7;
+  /** Shifts the model so a focused hotspot sits at the centre of the view (it turns about that point). */
+  private offset = new THREE.Vector3();
+  private targetOffset = new THREE.Vector3();
   private lamp = 0;
   private lampOn = false;
   private time = 0;
@@ -116,6 +119,8 @@ export class Inspector {
     this.pitch = this.targetPitch = 0.12;
     this.dist = 11;
     this.targetDist = 7;
+    this.offset.set(0, 0, 0);
+    this.targetOffset.set(0, 0, 0);
     this.lampOn = false;
     this.lamp = 0;
     this.active = true;
@@ -145,8 +150,15 @@ export class Inspector {
     this.idle = 0;
   }
 
+  /** Re-centres the item (after a focus). */
+  recentre(): void {
+    this.targetOffset.set(0, 0, 0);
+  }
+
   zoom(delta: number): void {
     this.targetDist = Math.max(2.2, Math.min(10, this.targetDist * (1 + delta)));
+    // Zooming back out returns to the whole piece.
+    if (this.targetDist > 5.5) this.recentre();
     this.idle = 0;
   }
 
@@ -160,6 +172,12 @@ export class Inspector {
     this.targetYaw = -Math.atan2(n.x, n.z);
     this.targetPitch = Math.max(-1.4, Math.min(1.4, Math.asin(Math.max(-1, Math.min(1, n.y)))));
     this.targetDist = 3.8;
+    // The hotspot's position inside the model (its centre, for curved bands too).
+    const box = new THREE.Box3().setFromObject(m);
+    const c = box.getCenter(new THREE.Vector3());
+    this.model!.group.worldToLocal(c);
+    c.applyQuaternion(this.model!.group.quaternion);
+    this.targetOffset.copy(c).multiplyScalar(-1);
     this.idle = 0;
   }
 
@@ -197,6 +215,8 @@ export class Inspector {
     this.pitch += (this.targetPitch - this.pitch) * k;
     this.dist += (this.targetDist - this.dist) * k;
     this.pivot.rotation.set(this.pitch, this.yaw, 0, 'XYZ');
+    this.offset.lerp(this.targetOffset, k);
+    if (this.model) this.model.group.position.copy(this.offset);
     this.pivot.position.y = Math.sin(this.time * 1.2) * 0.03;
     this.camera.position.set(0, 0.15, this.dist);
     this.camera.lookAt(0, 0, 0);

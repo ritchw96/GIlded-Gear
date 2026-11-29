@@ -7,6 +7,7 @@ import { customersPerDay, upkeep, type ShopUpgrades } from './upgrades';
 import { clamp } from './rng';
 import { collectDebt, freshStory, type StoryState } from './story';
 import type { CharterState, LifetimeStats } from './charter';
+import { LEVEL_XP, type Progress } from './progression';
 
 const SAVE_KEY = 'gilded-gear-save-v1';
 
@@ -66,6 +67,8 @@ export interface GameState {
   /** The Guild Charter (the second act, after the debt). */
   charter: CharterState;
   stats: LifetimeStats;
+  /** Shop level experience (unlocks modes and improvements). */
+  progress: Progress;
   /** True the day after a night out: the shop opens late with fewer customers. */
   lateStart?: boolean;
 }
@@ -82,6 +85,7 @@ export function newGame(): GameState {
     expeditions: { delves: 0, deepest: 0 }, fairs: { attended: 0, best: 0, lastDay: 0 },
     story: freshStory(), tutorialDone: false,
     charter: { seals: [], granted: false }, stats: { bestSale: 0, fakesTurned: 0, wardens: 0 },
+    progress: { xp: 0, seenLevel: 1 },
   };
 }
 
@@ -130,6 +134,8 @@ export function load(): GameState | null {
     s.tutorialDone ??= true;
     s.charter ??= { seals: [], granted: false };
     s.stats ??= { bestSale: s.fairs.best, fakesTurned: 0, wardens: 0 };
+    // Shops from before shop levels keep every mode they already had (level 4).
+    s.progress ??= s.day > 1 ? { xp: LEVEL_XP[3], seenLevel: 4 } : { xp: 0, seenLevel: 1 };
     return s;
   } catch {
     return null;

@@ -4,7 +4,6 @@ import { RES } from '../art/canvas';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
 import { estimateValue } from '../game/items';
 import { FAIR_NAME, isFairNight, nextFairDay } from '../game/market';
-import { countMaterials } from '../game/materials';
 import { save, startNextDay, type GameState } from '../game/state';
 import { shelfCapacity, upkeep } from '../game/upgrades';
 import { COLLECTOR, debtDue, LATE_INTEREST, nextInstalment } from '../game/story';
@@ -13,9 +12,16 @@ import { Button } from '../ui/Button';
 import { floatText, head, txt } from '../ui/text';
 import { setupCamera } from './camera';
 import { awardSeals, charterOpen, OBJECTIVES, SEAL_STIPEND } from '../game/charter';
+import { FEATURE_LEVEL, levelProgress, newLevels, shopLevel, unlocked, unlocksAt, type Feature } from '../game/progression';
 import { sfx } from '../audio/sfx';
 import { ensureMode, isMode } from '../modes';
 import { settingsLink, soundToggle } from '../ui/soundToggle';
+
+/** The ledger row for the shop's level. */
+function levelRow(s: GameState): [string, string, string?] {
+  const p = levelProgress(s);
+  return ['Shop level', p.need ? `${shopLevel(s)}  (${p.into}/${p.need} to next)` : `${shopLevel(s)} (highest)`, '#7a4a10'];
+}
 
 /** The ledger row for the inherited debt. */
 function debtRow(s: GameState): [string, string, string?] {
@@ -61,7 +67,7 @@ export class SummaryScene extends Phaser.Scene {
       ['Reputation', `${L.startRep} → ${s.reputation}  (${sign(repDelta)})`, repDelta >= 0 ? '#2f5e24' : '#9a2a18'],
       ['Stock on shelves', `${s.inventory.length}/${shelfCapacity(s)}, est. ${stockValue}g`],
       ['Forgeries turned away', `${L.fakesSpotted}`],
-      ['Raid materials in store', `${countMaterials(s.materials)}`],
+      levelRow(s),
       ['Upkeep due tonight', `−${upkeep(s)}g`, '#9a2a18'],
       debtRow(s),
     ];
@@ -84,7 +90,7 @@ export class SummaryScene extends Phaser.Scene {
     const short = due > 0 ? due - (s.gold - upkeep(s)) : 0;
     const footer = due > 0
       ? short > 0
-        ? `${COLLECTOR} calls tonight for ${due}g and you are ${short}g short! ` + (isFairNight(s)
+        ? `${COLLECTOR} calls tonight for ${due}g and you are ${short}g short! ` + (isFairNight(s) && unlocked(s, 'fair')
           ? 'A sale at the Fair could cover it.'
           : `What's missing rolls over with ${Math.round(LATE_INTEREST * 100)}% interest; miss two and you lose the shop.`)
         : `${COLLECTOR} calls tonight for ${due}g. Your strongbox can cover it.`
@@ -114,19 +120,26 @@ export class SummaryScene extends Phaser.Scene {
     this.add.existing(new Button(this, cx, y + 184, { w: bw, h: 48, label: 'The Workshop', size: 17, onClick: () => go('Workshop') }));
 
     txt(this, cx, y + 234, '…or spend the night out', 16, INK_SOFT, { fontStyle: 'italic' }).setOrigin(0.5);
-    this.add.existing(new Button(this, cx, y + 278, { w: bw, h: 48, label: 'Delve the Undercroft', size: 17, onClick: () => go('Expedition') }));
-    txt(this, cx, y + 307, 'Expedition: loot relics for your shelves', 13, INK_FAINT, { fontStyle: 'italic' }).setOrigin(0.5, 0);
-    this.add.existing(new Button(this, cx, y + 358, { w: bw, h: 48, label: 'Raid the Foundry', size: 17, variant: 'red', onClick: () => go('Raid') }));
-    txt(this, cx, y + 387, 'Raid: fight the horde for crafting materials', 13, INK_FAINT, { fontStyle: 'italic' }).setOrigin(0.5, 0);
+    // Night modes open as the shop levels up.
+    const nightOut = (feature: Feature, by: number, label: string, blurb: string, dest: Dest, variant?: 'red') => {
+      const open = unlocked(s, feature);
+      const b = new Button(this, cx, by, { w: bw, h: 48, label: open ? label : `${label} (Lv ${FEATURE_LEVEL[feature]})`, size: open ? 17 : 15, variant: open ? variant : undefined, onClick: () => go(dest) });
+      b.setEnabled(open);
+      this.add.existing(b);
+      txt(this, cx, by + 29, open ? blurb : `Opens at shop level ${FEATURE_LEVEL[feature]}`, 13, INK_FAINT, { fontStyle: 'italic' }).setOrigin(0.5, 0);
+    };
+    nightOut('delve', y + 278, 'Delve the Undercroft', 'Expedition: loot relics for your shelves', 'Expedition');
+    nightOut('raid', y + 358, 'Raid the Foundry', 'Raid: fight the horde for crafting materials', 'Raid', 'red');
 
-    const fair = isFairNight(s);
+    const fairOpen = unlocked(s, 'fair');
+    const fair = isFairNight(s) && fairOpen;
     const fairBtn = new Button(this, cx, y + 438, {
-      w: bw, h: 48, label: fair ? `${FAIR_NAME}!` : `Next Fair: Day ${nextFairDay(s)}`, size: 16, variant: fair ? 'green' : undefined,
+      w: bw, h: 48, label: !fairOpen ? `${FAIR_NAME} (Lv ${FEATURE_LEVEL.fair})` : fair ? `${FAIR_NAME}!` : `Next Fair: Day ${nextFairDay(s)}`, size: fairOpen ? 16 : 14, variant: fair ? 'green' : undefined,
       onClick: () => go('Auction'),
     });
     fairBtn.setEnabled(fair && s.inventory.length > 0);
     this.add.existing(fairBtn);
-    txt(this, cx, y + 467, fair ? (s.inventory.length ? 'Auction your rarest stock tonight only' : 'You have nothing to auction') : 'Auction your rarest stock to collectors',
+    txt(this, cx, y + 467, !fairOpen ? `Opens at shop level ${FEATURE_LEVEL.fair}` : fair ? (s.inventory.length ? 'Auction your rarest stock tonight only' : 'You have nothing to auction') : 'Auction your rarest stock to collectors',
       13, fair ? '#2f5e24' : INK_FAINT, { fontStyle: 'italic' }).setOrigin(0.5, 0);
 
     this.add.existing(new Button(this, cx, y + h - 62, {
@@ -148,6 +161,27 @@ export class SummaryScene extends Phaser.Scene {
     }
     soundToggle(this, x + w - 30, y + h + 22, '#e8d8b0');
     settingsLink(this, x + 30, y + h + 22, '#e8d8b0');
+    const grown = newLevels(s);
+    if (grown.length) {
+      save(s);
+      this.time.delayedCall(600, () => this.showLevelUp(grown));
+    }
     this.cameras.main.fadeIn(500, 0, 0, 0);
+  }
+
+  /** "The shop grows!": what the new shop level(s) unlock. */
+  private showLevelUp(levels: number[]): void {
+    sfx('levelup');
+    const c = this.add.container(0, 0).setDepth(80);
+    c.add(this.add.rectangle(0, 0, WIDTH, HEIGHT, 0x000000, 0.55).setOrigin(0).setInteractive());
+    const lines = levels.flatMap((l) => unlocksAt(l).map((u) => `•  ${u}`));
+    const w = 520, h = 210 + lines.length * 30, x = (WIDTH - w) / 2, y = (HEIGHT - h) / 2;
+    c.add(this.add.image(x - PANEL_PAD, y - PANEL_PAD, parchmentPanel(this, w, h)).setOrigin(0).setScale(1 / RES));
+    c.add(head(this, WIDTH / 2, y + 48, 'The Shop Grows!', 30, '#5a3610').setOrigin(0.5));
+    c.add(txt(this, WIDTH / 2, y + 86, `The Gilded Gear is now shop level ${levels[levels.length - 1]}.`, 19, INK_SOFT, { fontStyle: 'italic' }).setOrigin(0.5));
+    if (lines.length) c.add(txt(this, x + 70, y + 118, `Unlocked:\n${lines.join('\n')}`, 19, INK, { lineSpacing: 6 }));
+    c.add(new Button(this, WIDTH / 2, y + h - 44, { w: 200, h: 46, label: 'Splendid', size: 18, variant: 'green', onClick: () => c.destroy() }));
+    c.setAlpha(0);
+    this.tweens.add({ targets: c, alpha: 1, duration: 300 });
   }
 }

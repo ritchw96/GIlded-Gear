@@ -5,6 +5,7 @@ import { RES } from '../art/canvas';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
 import { load, newGame, save, type GameState } from '../game/state';
 import { SHOP_UPGRADES, buyUpgrade, upgradeLevel, upkeep } from '../game/upgrades';
+import { UPGRADE_LEVEL, upgradeUnlocked } from '../game/progression';
 import { GOLD_TEXT, HEIGHT, INK, INK_FAINT, INK_SOFT, WIDTH } from '../theme';
 import { Button } from '../ui/Button';
 import { floatText, head, txt } from '../ui/text';
@@ -76,9 +77,10 @@ export class UpgradesScene extends Phaser.Scene {
         const cost = u.cost(lv + 1);
         b.add(txt(this, PX + 760, y, `${cost}g`, 20, cost <= s.gold ? INK : '#a8301f', { fontStyle: '600' }).setOrigin(0, 0.5));
       }
-      const ok = !maxed && s.gold >= u.cost(lv + 1);
+      const open = upgradeUnlocked(s, u.id);
+      const ok = open && !maxed && s.gold >= u.cost(lv + 1);
       const btn = new Button(this, PX + PW - 120, y, {
-        w: 150, h: 40, label: maxed ? 'Done' : lv ? 'Improve' : 'Buy', size: 17, variant: ok ? 'green' : undefined,
+        w: 150, h: 40, label: !open ? `Shop Lv ${UPGRADE_LEVEL[u.id]}` : maxed ? 'Done' : lv ? 'Improve' : 'Buy', size: open ? 17 : 15, variant: ok ? 'green' : undefined,
         onClick: () => this.buy(i),
       });
       btn.setEnabled(ok);

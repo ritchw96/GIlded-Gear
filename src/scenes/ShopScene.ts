@@ -19,6 +19,7 @@ import { world } from '../world';
 import { buyerBonus, buyerChanceBonus, customersPerDay, extraPatience, hasApprentice, shelfCapacity, tools, upgradeLevel } from '../game/upgrades';
 import { setupCamera } from './camera';
 import { recordSale } from '../game/charter';
+import { FEATURE_LEVEL, gainXp, XP } from '../game/progression';
 import { COLLECTOR, LENDER, nextInstalment, VANE_LOOK, vaneLines, type StoryEvent } from '../game/story';
 import type { CoachNote, CoachScene } from './CoachScene';
 import { Button } from '../ui/Button';
@@ -212,7 +213,8 @@ export class ShopScene extends Phaser.Scene {
           this.nextCustomer();
         },
         text: "That's the whole trade: inspect, haggle, shelve, sell. Serve the rest of today's customers on your own.\n\n" +
-          'At closing time you can improve the shop, craft in the Workshop, or spend the night delving the Undercroft for relics. ' +
+          'Every deal grows the shop. As its level rises, new ventures open up: the Undercroft below the city at level ' + FEATURE_LEVEL.delve +
+          ', the Grand Aether Fair at ' + FEATURE_LEVEL.fair + ', and the Foundry raids at ' + FEATURE_LEVEL.raid + '. ' +
           `And mind the debt: ${COLLECTOR} calls on the evening of day ${nextInstalment(s)?.day ?? 7}.`,
       });
       return;
@@ -391,6 +393,7 @@ export class ShopScene extends Phaser.Scene {
       this.dialog.say(c.name, say(c.personality === 'conartist' ? 'caught' : 'shocked'));
       this.state.log.fakesSpotted++;
       this.state.stats.fakesTurned++;
+      gainXp(this.state, XP.forgery);
       floatText(this, FLOAT_X, FLOAT_Y, 'Forgery avoided!', '#b8f08a');
       sfx('good');
       this.coach({ x: 520, y: 250, text: 'Well caught. Con artists are bolder when your reputation is low; honest dealing keeps them away.' });
@@ -410,6 +413,7 @@ export class ShopScene extends Phaser.Scene {
 
     s.gold -= price;
     sfx('coin');
+    gainXp(s, XP.buy);
     c.item.paid = price;
     s.inventory.push(c.item);
     s.log.bought++;
@@ -469,6 +473,7 @@ export class ShopScene extends Phaser.Scene {
     s.log.sold++;
     s.log.earned += price;
     recordSale(s, price);
+    gainXp(s, XP.sale(price));
     changeRep(s, item.isFake ? -2 : 1);
     this.hud.set(s, price);
     const profit = price - (item.paid ?? 0);

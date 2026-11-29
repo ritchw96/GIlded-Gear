@@ -17,7 +17,8 @@ export const RAID_LENGTH = 180;
 export const BOSS_NAME = 'The Brass Behemoth';
 const ARENA = 26;
 const PX = 1 / 48;
-const MAX_ENEMIES = 230;
+/** Most monsters alive at once (was 230: the screen filled up faster than any build could clear it). */
+const MAX_ENEMIES = 140;
 
 interface Stats { hp: number; speed: number; dmg: number; xp: number; scale: number; drop: [MaterialId, number][] }
 const MONSTERS: Record<MonsterKind, Stats> = {
@@ -25,7 +26,7 @@ const MONSTERS: Record<MonsterKind, Stats> = {
   gremlin: { hp: 20, speed: 2.5, dmg: 8, xp: 2, scale: 1, drop: [['fang', 0.18]] },
   wisp: { hp: 14, speed: 3.0, dmg: 7, xp: 2, scale: 1, drop: [['aether', 0.22]] },
   golem: { hp: 70, speed: 1.15, dmg: 14, xp: 6, scale: 1.25, drop: [['core', 0.45], ['cogs', 0.4]] },
-  behemoth: { hp: 2600, speed: 1.35, dmg: 22, xp: 0, scale: 1.9, drop: [] },
+  behemoth: { hp: 2000, speed: 1.3, dmg: 20, xp: 0, scale: 1.9, drop: [] },
 };
 
 interface Enemy {
@@ -243,7 +244,7 @@ export class RaidWorld {
     this.kills = 0;
     this.loot = {};
     this.gear = gear;
-    this.hp = this.maxHp = 100 + 15 * (gear.coat ?? 0);
+    this.hp = this.maxHp = 120 + 15 * (gear.coat ?? 0);
     this.invuln = 0;
     this.px = 0;
     this.pz = 0;
@@ -328,7 +329,8 @@ export class RaidWorld {
   // ------------------------------------------------------------------ helpers
 
   private xpNeed(): number {
-    return 4 + this.level * 4;
+    // Early levels come quickly so the first upgrades arrive before the horde builds up.
+    return 3 + this.level * 3 + Math.max(0, this.level - 6) * 2;
   }
 
   private heal(n: number): void {
@@ -407,7 +409,8 @@ export class RaidWorld {
     mesh.material = mats.frames[0];
     mesh.scale.set(1, 1, 1);
     this.scene.add(mesh);
-    const scale = kind === 'behemoth' ? 1 : 1 + this.time / 130;
+    // Monsters toughen as the night goes on (x1.8 by the boss, down from x2.4).
+    const scale = kind === 'behemoth' ? 1 : 1 + this.time / 220;
     const e: Enemy = {
       kind, mesh, x, z, hp: st.hp * scale, maxHp: st.hp * scale, speed: st.speed * (0.9 + Math.random() * 0.2), dmg: st.dmg, xp: st.xp,
       t: Math.random(), flash: 0, gearHit: 0, auraHit: 0, dead: false, facing: 1, radius: 0.35 * st.scale,
@@ -418,12 +421,13 @@ export class RaidWorld {
 
   private spawnWave(dt: number): void {
     const t = this.time;
-    const rate = this.bossSpawned ? 0.7 : 1.1 + t * 0.045;
+    // Spawns per second: 0.7 at the start, ~4.3 by the boss (was 1.1 rising to 9.2; ~450 monsters a run instead of ~930).
+    const rate = this.bossSpawned ? 0.6 : 0.7 + t * 0.02;
     this.spawnAcc += dt * rate;
     while (this.spawnAcc >= 1 && this.enemies.length < MAX_ENEMIES) {
       this.spawnAcc -= 1;
       const weights: [MonsterKind, number][] = [
-        ['cogling', 10], ['gremlin', t > 15 ? 6 : 0], ['wisp', t > 45 ? 5 : 0], ['golem', t > 80 ? 2 + t / 60 : 0],
+        ['cogling', 10], ['gremlin', t > 25 ? 6 : 0], ['wisp', t > 45 ? 5 : 0], ['golem', t > 90 ? 1.5 + t / 90 : 0],
       ];
       const total = weights.reduce((s, [, w]) => s + w, 0);
       let r = Math.random() * total;
@@ -473,7 +477,7 @@ export class RaidWorld {
   private hurt(dmg: number): void {
     if (this.invuln > 0 || this.ending >= 0) return;
     this.hp -= dmg;
-    this.invuln = 0.6;
+    this.invuln = 0.8;
     this.hurtFlash = 0.25;
     this.events.hp(Math.max(0, this.hp), this.maxHp, true);
     if (this.hp <= 0) {
@@ -496,7 +500,7 @@ export class RaidWorld {
     };
     // Steam pistol
     const pl = this.lv('pistol');
-    tick('pistol', pl >= 4 ? 0.6 : 0.85, () => {
+    tick('pistol', pl >= 4 ? 0.45 : 0.62, () => {
       const n = 1 + (pl >= 3 ? 1 : 0) + (pl >= 5 ? 1 : 0);
       const used = new Set<Enemy>();
       for (let i = 0; i < n; i++) {
@@ -509,7 +513,7 @@ export class RaidWorld {
         mesh.position.set(this.px, 0.8, this.pz);
         mesh.lookAt(this.px + dx, 0.8, this.pz + dz);
         this.scene.add(mesh);
-        this.bolts.push({ mesh, x: this.px, z: this.pz, vx: (dx / d) * 14, vz: (dz / d) * 14, life: 1.2, dmg: 11 * (pl >= 2 ? 1.3 : 1) * might, pierce: pl >= 5 ? 3 : 1, hit: new Set() });
+        this.bolts.push({ mesh, x: this.px, z: this.pz, vx: (dx / d) * 16, vz: (dz / d) * 16, life: 1.2, dmg: 13 * (pl >= 2 ? 1.3 : 1) * might, pierce: pl >= 5 ? 3 : 1, hit: new Set() });
       }
     });
     // Tesla coil
@@ -641,9 +645,9 @@ export class RaidWorld {
         this.slams.push({ mesh, x: this.px, z: this.pz, t: 0 });
       }
       if (this.bossSummon <= 0) {
-        this.bossSummon = 7;
-        for (let i = 0; i < 5; i++) {
-          const a = (i / 5) * Math.PI * 2;
+        this.bossSummon = 8;
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2;
           this.spawn('cogling', this.boss.x + Math.cos(a) * 2, this.boss.z + Math.sin(a) * 2);
         }
       }
