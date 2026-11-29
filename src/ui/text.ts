@@ -1,7 +1,17 @@
 import Phaser from 'phaser';
 import { FONT, FONT_HEAD, INK } from '../theme';
+import { settings } from '../game/settings';
 
 type Style = Phaser.Types.GameObjects.Text.TextStyle;
+
+/**
+ * Scales a reading-text size for the Larger Text setting (small sizes grow most; headings barely move).
+ * Used for the text people actually read on a phone: the ledger, dialogue, tutorial notes and the top bar.
+ */
+export function readable(size: number): number {
+  if (!settings().largeText) return size;
+  return Math.round(size * (size <= 18 ? 1.18 : size <= 22 ? 1.12 : 1.05));
+}
 
 /** Body text (EB Garamond). */
 export function txt(scene: Phaser.Scene, x: number, y: number, s: string, size = 20, color = INK, style: Style = {}): Phaser.GameObjects.Text {

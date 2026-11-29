@@ -110,6 +110,12 @@ Working title. Living document: update as decisions change.
    - **Phones**: bigger tap targets for every button on touch screens, tap the price to type an exact amount, fullscreen on Android, and "a/an" fixes in dialogue.
    - **Store prep**: `docs/store/listing.md`, screenshots and a feature graphic (`npm run screenshots`), and a privacy policy page (`public/privacy.html`).
 
+12. ✅ Tips, tests, text and city events (v0.10):
+   - **First-time tips** (`src/ui/hints.ts`): a note from Hesper's shop manual the first time each newer system turns up (calling the Watch, lingerers, commissions, stolen-goods notices, constables, city events, danger tiers, the Fair, the Workshop, the Notice Board and the Wanted board). Each shows once per save; "Turn off tips" on any note, or the Settings toggle, silences them. Replay the tutorial in Settings to see them all again.
+   - **Larger text** (Settings): grows the ledger, dialogue, tutorial notes and the top bar. On by default on touch screens.
+   - **City events** (`src/game/events.ts`): from day 4, now and then something runs for 2-3 days, announced in the morning by Pip the Newsboy and shown in the top bar and on the Notice Board: a craze for one kind of item (+35%), the Collectors' Convention (Rare and Legendary +40%), the Festival of Gears (+3 customers a day), a forgers' ring (more fakes, double Watch rewards), a market slump (sellers -20%, buyers -15%) or a pea-souper fog (2 fewer customers, more pickpockets).
+   - **Rules tests** (`tests/game.test.ts`, `npm test`): 28 tests for saving and loading (including old saves and save codes), the debt, nights out, shop levels and unlocks, forgeries and the inspection tools, the City Watch and the Wanted board, city events, haggling and the Guild Charter. They run on every push before the site is published.
+
 ## Open Questions
 - Monetisation (premium vs. free).
 - After the Charter: a rival shop, seasonal events, or a score for endless play.

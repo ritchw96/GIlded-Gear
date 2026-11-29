@@ -13,6 +13,8 @@ import { floatText, head, txt } from '../ui/text';
 import { setupCamera } from './camera';
 import { awardSeals, charterOpen, OBJECTIVES, SEAL_STIPEND } from '../game/charter';
 import { wantedOpen } from '../game/watch';
+import { hint, hintSeen } from '../ui/hints';
+import { countMaterials } from '../game/materials';
 import { FEATURE_LEVEL, levelProgress, maxTier, newLevels, shopLevel, TIERS, unlocked, unlocksAt, type Feature } from '../game/progression';
 import { sfx } from '../audio/sfx';
 import { ensureMode, isMode } from '../modes';
@@ -174,8 +176,8 @@ export class SummaryScene extends Phaser.Scene {
     const grown = newLevels(s);
     if (grown.length) {
       save(s);
-      this.time.delayedCall(600, () => this.showLevelUp(grown));
-    }
+      this.time.delayedCall(600, () => this.showLevelUp(grown, () => this.eveningHint()));
+    } else this.time.delayedCall(900, () => this.eveningHint());
     this.cameras.main.fadeIn(500, 0, 0, 0);
   }
 
@@ -203,7 +205,18 @@ export class SummaryScene extends Phaser.Scene {
   }
 
   /** "The shop grows!": what the new shop level(s) unlock. */
-  private showLevelUp(levels: number[]): void {
+  /** One first-time tip per evening, for whatever has just opened up. */
+  private eveningHint(): void {
+    const s = this.registry.get('state') as GameState;
+    const at = { x: 465, y: 230 };
+    if (wantedOpen(s) && !hintSeen(s, 'wanted')) hint(this, s, 'wanted', { ...at, point: { x: 330, y: 628 } });
+    else if (maxTier(s) > 0 && !hintSeen(s, 'tiers')) hint(this, s, 'tiers', { x: 320, y: 230, point: { x: 760, y: 358 } });
+    else if (isFairNight(s) && unlocked(s, 'fair') && s.inventory.length && !hintSeen(s, 'fair')) hint(this, s, 'fair', { x: 320, y: 230, point: { x: 760, y: 478 } });
+    else if (countMaterials(s.materials) > 0 && !hintSeen(s, 'workshop')) hint(this, s, 'workshop', { x: 320, y: 150, point: { x: 760, y: 224 } });
+    else if ((s.requests.length || s.watch.standing >= 20) && !hintSeen(s, 'notice')) hint(this, s, 'notice', { ...at, point: { x: 330, y: 628 } });
+  }
+
+  private showLevelUp(levels: number[], then?: () => void): void {
     sfx('levelup');
     const c = this.add.container(0, 0).setDepth(80);
     c.add(this.add.rectangle(0, 0, WIDTH, HEIGHT, 0x000000, 0.55).setOrigin(0).setInteractive());
@@ -213,7 +226,7 @@ export class SummaryScene extends Phaser.Scene {
     c.add(head(this, WIDTH / 2, y + 48, 'The Shop Grows!', 30, '#5a3610').setOrigin(0.5));
     c.add(txt(this, WIDTH / 2, y + 86, `The Gilded Gear is now shop level ${levels[levels.length - 1]}.`, 19, INK_SOFT, { fontStyle: 'italic' }).setOrigin(0.5));
     if (lines.length) c.add(txt(this, x + 70, y + 118, `Unlocked:\n${lines.join('\n')}`, 19, INK, { lineSpacing: 6 }));
-    c.add(new Button(this, WIDTH / 2, y + h - 44, { w: 200, h: 46, label: 'Splendid', size: 18, variant: 'green', onClick: () => c.destroy() }));
+    c.add(new Button(this, WIDTH / 2, y + h - 44, { w: 200, h: 46, label: 'Splendid', size: 18, variant: 'green', onClick: () => { c.destroy(); then?.(); } }));
     c.setAlpha(0);
     this.tweens.add({ targets: c, alpha: 1, duration: 300 });
   }

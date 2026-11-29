@@ -7,7 +7,7 @@ import { clamp, niceStep } from '../game/rng';
 import { INK, INK_FAINT, INK_SOFT, RARITY } from '../theme';
 import { Button } from './Button';
 import { askNumber } from './numberEntry';
-import { fitWidth, head, txt } from './text';
+import { fitWidth, head, readable, txt } from './text';
 
 export const LEDGER_W = 384;
 export const LEDGER_H = 640;
@@ -99,7 +99,7 @@ export class Ledger extends Phaser.GameObjects.Container {
   }
 
   private t(x: number, y: number, s: string, size: number, color = INK, style: Phaser.Types.GameObjects.Text.TextStyle = {}) {
-    return this.keep(txt(this.scene, x, y, s, size, color, style));
+    return this.keep(txt(this.scene, x, y, s, readable(size), color, style));
   }
 
   private h(x: number, y: number, s: string, size: number, color = INK, style: Phaser.Types.GameObjects.Text.TextStyle = {}) {

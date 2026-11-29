@@ -4,6 +4,7 @@ import { RES } from '../art/canvas';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
 import { ITEM_TYPES } from '../game/items';
 import { shopLevel } from '../game/progression';
+import { activeEvent, eventLabel, EVENTS } from '../game/events';
 import { load, newGame, type GameState } from '../game/state';
 import { matchingItem, NOTICE_STANDING, WANTED_LEVEL, WANTED_STANDING, wantedOpen } from '../game/watch';
 import { GOLD_TEXT, HEIGHT, INK, INK_FAINT, INK_SOFT, RARITY, WIDTH } from '../theme';
@@ -47,12 +48,17 @@ export class NoticeScene extends Phaser.Scene {
       fontStyle: 'italic', wordWrap: { width: lw },
     });
 
-    head(this, lx, PY + 250, 'Commissions', 20, '#5a3610');
+    const ev = activeEvent(s);
+    if (ev) {
+      head(this, lx, PY + 214, EVENTS[ev.id].name(ev), 17, '#7a1a10');
+      txt(this, lx, PY + 238, `${EVENTS[ev.id].effect(ev)}. ${eventLabel(s).replace(/^.*\(/, '(')}`, 14, INK_SOFT, { fontStyle: 'italic', wordWrap: { width: lw } });
+    }
+    head(this, lx, PY + 272, 'Commissions', 20, '#5a3610');
     if (!s.requests.length) {
-      txt(this, lx, PY + 286, 'No regulars are waiting on you. They drop by now and then with requests.', 16, INK_FAINT, { fontStyle: 'italic', wordWrap: { width: lw } });
+      txt(this, lx, PY + 306, 'No regulars are waiting on you. They drop by now and then with requests.', 16, INK_FAINT, { fontStyle: 'italic', wordWrap: { width: lw } });
     }
     s.requests.forEach((r, i) => {
-      const y = PY + 286 + i * 92;
+      const y = PY + 306 + i * 88;
       const have = matchingItem(s, r);
       fitWidth(head(this, lx, y, `${RARITY[r.minRarity].name}+ ${ITEM_TYPES[r.typeId].names[0]}`, 17, RARITY[r.minRarity].ink), lw);
       txt(this, lx, y + 26, `For ${r.name}, by the evening of day ${r.due}${r.due === s.day ? ' (today!)' : ''}.`, 16, INK_SOFT);

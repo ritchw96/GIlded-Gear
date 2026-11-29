@@ -4,7 +4,7 @@ import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
 import { sfx } from '../audio/sfx';
 import { INK, INK_FAINT } from '../theme';
 import { Button } from '../ui/Button';
-import { head, txt } from '../ui/text';
+import { head, readable, txt } from '../ui/text';
 import { setupCamera } from './camera';
 
 export interface CoachNote {
@@ -29,13 +29,15 @@ export class CoachScene extends Phaser.Scene {
   private note?: Phaser.GameObjects.Container;
   private arrow?: Phaser.GameObjects.Container;
   private onSkip?: () => void;
+  private skipLabel = 'Skip tutorial';
 
   constructor() {
     super('Coach');
   }
 
-  init(data: { onSkip?: () => void }): void {
+  init(data: { onSkip?: () => void; skipLabel?: string }): void {
     this.onSkip = data?.onSkip;
+    this.skipLabel = data?.skipLabel ?? 'Skip tutorial';
     this.note = this.arrow = undefined;
   }
 
@@ -46,14 +48,14 @@ export class CoachScene extends Phaser.Scene {
   show(n: CoachNote): void {
     this.hide();
     this.scene.bringToTop();
-    const lines = txt(this, 0, 0, n.text, 17, INK, { wordWrap: { width: NOTE_W - 56 }, lineSpacing: 2 });
+    const lines = txt(this, 0, 0, n.text, readable(17), INK, { wordWrap: { width: NOTE_W - 56 }, lineSpacing: 2 });
     const h = Math.max(120, lines.height + 92 + (n.ok ? 52 : 0));
     const c = this.add.container(n.x, n.y).setDepth(10);
     c.add(this.add.image(-PANEL_PAD, -PANEL_PAD, parchmentPanel(this, NOTE_W, h)).setOrigin(0).setScale(1 / RES));
     c.add(head(this, NOTE_W / 2, 26, "Hesper's Shop Manual", 13, '#7a4a18').setOrigin(0.5));
     lines.setPosition(28, 48);
     c.add(lines);
-    const skip = txt(this, NOTE_W - 30, h - (n.ok ? 66 : 14), 'Skip tutorial', 13, INK_FAINT, { fontStyle: 'italic' }).setOrigin(1, 1);
+    const skip = txt(this, NOTE_W - 30, h - (n.ok ? 66 : 14), this.skipLabel, 13, INK_FAINT, { fontStyle: 'italic' }).setOrigin(1, 1);
     skip.setInteractive({ useHandCursor: true }).on('pointerup', () => {
       this.hide();
       this.onSkip?.();

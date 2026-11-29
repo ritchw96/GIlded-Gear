@@ -16,7 +16,7 @@ export interface SettingsData {
   from: string;
 }
 
-const W = 640, H = 620;
+const W = 640, H = 680;
 
 /** Volume, screen shake, fullscreen, replaying the tutorial and erasing the save. Opens over any scene. */
 export class SettingsScene extends Phaser.Scene {
@@ -57,7 +57,7 @@ export class SettingsScene extends Phaser.Scene {
       if (hint) b.add(txt(this, lx, ry + 14, hint, 14, INK_FAINT, { fontStyle: 'italic' }).setOrigin(0, 0.5));
       b.add(this.add.graphics().lineStyle(1, 0x8a6a40, 0.2).lineBetween(lx, ry + 30, rx, ry + 30));
       const at = ry;
-      ry += 58;
+      ry += 54;
       return at;
     };
 
@@ -97,6 +97,8 @@ export class SettingsScene extends Phaser.Scene {
     };
     toggle('Mute everything', 'The M key does this too', audioPrefs().muted, () => setPrefs({ muted: !audioPrefs().muted }), 'Muted', 'Sound on');
     toggle('Screen shake', 'On hits, traps and scandals', settings().shake, () => setSettings({ shake: !settings().shake }));
+    toggle('Larger text', 'For phones; applies from the next screen', settings().largeText, () => setSettings({ largeText: !settings().largeText }));
+    toggle('Shop manual tips', 'A note the first time something new turns up', settings().tips, () => setSettings({ tips: !settings().tips }));
     if (this.sys.game.device.fullscreen.available) {
       toggle('Fullscreen', 'Fills the whole screen', this.scale.isFullscreen, () => this.scale.toggleFullscreen());
     }
@@ -115,11 +117,13 @@ export class SettingsScene extends Phaser.Scene {
       }),
     }));
     if (!s) return;
-    const at = row('Replay the tutorial', s.tutorialDone ? 'Runs when the next day opens' : 'Queued for when the next day opens');
+    const at = row('Replay the tutorial', s.tutorialDone ? 'And show every tip again' : 'Queued for when the next day opens');
     const replay = new Button(this, rx - 70, at, {
       w: 140, h: 40, size: 16, label: s.tutorialDone ? 'Replay' : 'Queued',
       onClick: () => {
         s.tutorialDone = false;
+        s.hints = [];
+        setSettings({ tips: true });
         save(s);
         this.render();
       },

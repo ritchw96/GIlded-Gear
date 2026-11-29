@@ -4,9 +4,10 @@ import { coinTexture, gaugeTexture, hudTexture } from '../art/uiArt';
 import type { GameState } from '../game/state';
 import { nextInstalment } from '../game/story';
 import { levelProgress, shopLevel } from '../game/progression';
+import { eventLabel } from '../game/events';
 import { shelfCapacity } from '../game/upgrades';
 import { FONT_TITLE, GOLD_TEXT } from '../theme';
-import { floatText, txt } from './text';
+import { floatText, readable, txt } from './text';
 
 const GAUGE_X = 1186;
 const GAUGE_Y = 28;
@@ -25,7 +26,7 @@ export class Hud {
     const d = 30;
     scene.add.image(0, 0, hudTexture(scene)).setOrigin(0).setScale(1 / RES).setDepth(d);
     this.dayText = txt(scene, 28, 28, '', 25, GOLD_TEXT, { fontStyle: '600' }).setOrigin(0, 0.5).setDepth(d + 1);
-    this.customerText = txt(scene, 122, 29, '', 18, '#d8c49a', { fontStyle: 'italic' }).setOrigin(0, 0.5).setDepth(d + 1);
+    this.customerText = txt(scene, 122, 29, '', readable(18), '#d8c49a', { fontStyle: 'italic' }).setOrigin(0, 0.5).setDepth(d + 1);
 
     const title = txt(scene, 640, 33, 'The Gilded Gear', 24, GOLD_TEXT, {
       fontFamily: FONT_TITLE, fontStyle: '700',
@@ -47,7 +48,7 @@ export class Hud {
     this.needle.fillStyle(0x3a2a1a, 1);
     this.needle.fillCircle(0, 0, 2.2);
     this.repText = txt(scene, 1218, 28, '', 22, GOLD_TEXT, { fontStyle: '600' }).setOrigin(0, 0.5).setDepth(d + 1);
-    this.debtText = txt(scene, 22, 80, '', 16, '#f0d58a', {
+    this.debtText = txt(scene, 22, 80, '', readable(16), '#f0d58a', {
       fontStyle: 'italic', stroke: '#1a0e06', strokeThickness: 4,
     }).setOrigin(0, 0.5).setDepth(d + 1);
   }
@@ -58,7 +59,9 @@ export class Hud {
     const left = n ? n.day - s.day : 0;
     const lp = levelProgress(s);
     const lvl = `Shop level ${shopLevel(s)}${lp.need ? ` (${lp.into}/${lp.need})` : ''}`;
-    this.debtText.setText(n ? `${lvl}  ·  Debt: ${n.amount}g due ${left <= 0 ? 'tonight' : left === 1 ? 'tomorrow night' : `on day ${n.day}`}` : lvl);
+    const ev = eventLabel(s);
+    const debt = n ? `  ·  Debt: ${n.amount}g due ${left <= 0 ? 'tonight' : left === 1 ? 'tomorrow night' : `on day ${n.day}`}` : '';
+    this.debtText.setText(`${lvl}${debt}${ev ? `  ·  ${ev}` : ''}`);
     this.debtText.setColor(n && left <= 1 ? '#ffb08a' : '#f0d58a');
     this.customerText.setText(`Customer ${s.customerIndex} of ${s.customersPerDay}  ·  Stock ${s.inventory.length}/${shelfCapacity(s)}`);
 

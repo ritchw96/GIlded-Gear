@@ -2,7 +2,7 @@
 import { RES } from '../art/canvas';
 import { DIALOG_H, DIALOG_W, PANEL_PAD, dialogTexture, nameplateTexture } from '../art/uiArt';
 import { CREAM } from '../theme';
-import { head, txt } from './text';
+import { head, readable, txt } from './text';
 
 /** Dark wood dialogue plate along the counter, with a brass nameplate and typewriter text. */
 export class DialogBox extends Phaser.GameObjects.Container {
@@ -18,7 +18,7 @@ export class DialogBox extends Phaser.GameObjects.Container {
     this.nameText = head(scene, 18 + 120, -1, '', 15, '#2b1708', {
       shadow: { offsetX: 0, offsetY: 1, color: 'rgba(255,240,200,0.6)', blur: 0, fill: true },
     }).setOrigin(0.5);
-    this.bodyText = txt(scene, 24, 28, '', 22, CREAM, {
+    this.bodyText = txt(scene, 24, 26, '', readable(22), CREAM, {
       wordWrap: { width: DIALOG_W - 48 },
       lineSpacing: 2,
       shadow: { offsetX: 0, offsetY: 1.5, color: 'rgba(0,0,0,0.7)', blur: 2, fill: true },

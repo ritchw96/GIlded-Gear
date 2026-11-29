@@ -8,6 +8,7 @@ import { clamp } from './rng';
 import { collectDebt, freshStory, type StoryState } from './story';
 import type { CharterState, LifetimeStats } from './charter';
 import { LEVEL_XP, type Progress } from './progression';
+import { eventCustomers, rollEvent, type ActiveEvent } from './events';
 import { expireRequests, freshExtras, postWanted, traceStolen, wantedOpen, type Extras } from './watch';
 
 const SAVE_KEY = 'gilded-gear-save-v1';
@@ -70,6 +71,10 @@ export interface GameState extends Extras {
   stats: LifetimeStats;
   /** Shop level experience (unlocks modes and improvements). */
   progress: Progress;
+  /** The city event currently running, if any (see src/game/events.ts). */
+  cityEvent?: ActiveEvent;
+  /** First-time tips already shown (see src/ui/hints.ts). */
+  hints: string[];
   /** True the day after a night out: the shop opens late with fewer customers. */
   lateStart?: boolean;
 }
@@ -86,7 +91,7 @@ export function newGame(): GameState {
     expeditions: { delves: 0, deepest: 0 }, fairs: { attended: 0, best: 0, lastDay: 0 },
     story: freshStory(), tutorialDone: false,
     charter: { seals: [], granted: false }, stats: { bestSale: 0, fakesTurned: 0, wardens: 0 },
-    progress: { xp: 0, seenLevel: 1 },
+    progress: { xp: 0, seenLevel: 1 }, hints: [],
     ...freshExtras(),
   };
 }
@@ -101,10 +106,11 @@ export function startNextDay(s: GameState, opts: { late?: boolean } = {}): void 
   traceStolen(s);
   s.day += 1;
   expireRequests(s);
+  rollEvent(s);
   // The Wanted board: first wave when it opens, a new (richer) wave once everyone is caught.
   if (wantedOpen(s) && (s.wanted.wave === 0 || s.wanted.thieves.every((t) => t.caught))) postWanted(s);
   s.lateStart = !!opts.late;
-  s.customersPerDay = customersPerDay(s) - (s.lateStart ? LATE_START_PENALTY : 0);
+  s.customersPerDay = Math.max(3, customersPerDay(s) - (s.lateStart ? LATE_START_PENALTY : 0) + eventCustomers(s));
   s.customerIndex = 0;
   s.log = freshLog(s);
 }
@@ -156,6 +162,7 @@ function migrate(data: unknown): GameState | null {
     s.wanted ??= ex.wanted;
     s.requests ??= ex.requests;
     s.visits ??= ex.visits;
+    s.hints ??= [];
     return s;
   }
 }

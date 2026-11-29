@@ -24,6 +24,8 @@ import { COLLECTOR, LENDER, nextInstalment, VANE_LOOK, vaneLines, type StoryEven
 import { applyWatch, atLarge, callWatch, canOfferRequest, CONSTABLE, CONSTABLE_LOOK, makeRequest, matchingItem, noticesOn, pickpocket, thiefChance, type Request } from '../game/watch';
 import type { Look } from '../game/customers';
 import type { CoachNote, CoachScene } from './CoachScene';
+import { hint } from '../ui/hints';
+import { activeEvent, EVENTS, eventBuyerMult, eventCustomers, eventSellerMult, extraForgerChance, fogThieves, NEWSBOY, NEWSBOY_LOOK, watchRewardMult } from '../game/events';
 import { Button } from '../ui/Button';
 import type { InspectData } from './InspectScene';
 
@@ -66,7 +68,7 @@ export class ShopScene extends Phaser.Scene {
 
     setupCamera(this);
     const w = world();
-    this.state.customersPerDay = customersPerDay(this.state) - (this.state.lateStart ? LATE_START_PENALTY : 0);
+    this.state.customersPerDay = Math.max(3, customersPerDay(this.state) - (this.state.lateStart ? LATE_START_PENALTY : 0) + eventCustomers(this.state));
     w.setShelfCapacity(shelfCapacity(this.state));
     w.setLampLevel(upgradeLevel(this.state, 'lamps'));
     w.setKeeper(this.state.player.look);
@@ -107,19 +109,32 @@ export class ShopScene extends Phaser.Scene {
     this.time.delayedCall(700, () => this.morning(ev));
   }
 
-  /** Morning callers before the first customer: Mr. Vane after an instalment, then any constable visits. */
+  /** Morning callers before the first customer: Mr. Vane after an instalment, constables, then the newsboy. */
   private morning(ev?: StoryEvent): void {
     if (ev) {
       this.state.story.event = undefined;
       this.visit(COLLECTOR, VANE_LOOK, vaneLines(this.state, ev), ev.kind === 'paid' ? 'Good day, sir' : 'I understand', () => this.morning());
       return;
     }
-    const v = this.state.visits.shift();
+    const v = this.state.visits[0];
+    if (v && hint(this, this.state, 'constable', { x: 470, y: 200 }, () => this.morning())) return;
+    this.state.visits.shift();
     if (v) {
       save(this.state);
       this.hud.set(this.state);
       world().setStock(this.state.inventory);
       this.visit(CONSTABLE, CONSTABLE_LOOK, v.text, 'Understood', () => this.morning());
+      return;
+    }
+    // A city event starting today: the newsboy brings word.
+    const e = activeEvent(this.state);
+    if (e && !e.announced) {
+      e.announced = true;
+      save(this.state);
+      this.visit(NEWSBOY, NEWSBOY_LOOK, EVENTS[e.id].news(e), 'Thanks, Pip', () => {
+        this.hud.set(this.state);
+        if (!hint(this, this.state, 'event', { x: 470, y: 200 }, () => this.morning())) this.morning();
+      });
       return;
     }
     this.nextCustomer();
@@ -190,7 +205,7 @@ export class ShopScene extends Phaser.Scene {
   /** Someone calls with something to say (Mr. Vane, a constable), then leaves. */
   private visit(name: string, look: Look, lines: string[], doneLabel: string, after: () => void): void {
     this.busy = true;
-    this.ledger.idle(name === COLLECTOR ? `${COLLECTOR} of ${LENDER} has called about the debt.` : `${name} of the City Watch has called.`);
+    this.ledger.idle(name === COLLECTOR ? `${COLLECTOR} of ${LENDER} has called about the debt.` : name === NEWSBOY ? `${NEWSBOY} has news from the street.` : `${name} of the City Watch has called.`);
     sfx('bell');
     world().spawnCustomer(look, () => {
       if (!this.scene.isActive()) return;
@@ -245,7 +260,7 @@ export class ShopScene extends Phaser.Scene {
     const full = s.inventory.length >= shelfCapacity(s);
     const wantsBuy = s.inventory.length > 0 && (full || chance(0.38 + s.reputation / 400 + buyerChanceBonus(s)));
     const c = (this.tutorial ? this.tutorialCustomer(s.customerIndex) : this.specialCustomer())
-      ?? (wantsBuy ? generateBuyer(s.reputation, pick(s.inventory), buyerBonus(s)) : generateSeller(s.reputation));
+      ?? (wantsBuy ? this.eventBuyer() : this.eventSeller());
     const tea = extraPatience(s);
     c.patience += tea;
     c.maxPatience += tea;
@@ -254,6 +269,25 @@ export class ShopScene extends Phaser.Scene {
     world().spawnCustomer(c.look, () => {
       if (this.customer === c && this.scene.isActive()) this.greet(c);
     });
+  }
+
+  /** A buyer for something on the shelves, paying what today's city event says it's worth. */
+  private eventBuyer(): Customer {
+    const s = this.state;
+    const item = pick(s.inventory);
+    return generateBuyer(s.reputation, item, buyerBonus(s) * eventBuyerMult(s, item));
+  }
+
+  /** A seller (more often a forger while a forgers' ring is working; cheaper during a slump). */
+  private eventSeller(): Customer {
+    const s = this.state;
+    const c = chance(extraForgerChance(s)) ? generateSeller(s.reputation, { personality: 'conartist', fake: true }) : generateSeller(s.reputation);
+    const m = eventSellerMult(s);
+    if (m !== 1) {
+      c.ask = Math.max(2, Math.round(c.ask * m));
+      c.minAccept = Math.max(1, Math.min(c.ask, Math.round(c.minAccept * m)));
+    }
+    return c;
   }
 
   /** Now and then: a wanted thief in disguise, a regular collecting a commission, a new commission, or a lingerer. */
@@ -274,7 +308,7 @@ export class ShopScene extends Phaser.Scene {
       c.name = r.name;
       c.look = r.look;
       c.requestId = r.id;
-      c.willingness = Math.round(estimateValue(item) * r.premium * buyerBonus(s));
+      c.willingness = Math.round(estimateValue(item) * r.premium * buyerBonus(s) * eventBuyerMult(s, item));
       c.patience += 2;
       c.maxPatience += 2;
       return c;
@@ -289,7 +323,8 @@ export class ShopScene extends Phaser.Scene {
       this.offer = r;
       return c;
     }
-    if (s.inventory.length >= 3 && chance(0.08)) return generateLingerer(chance(thiefChance(s)), pick(s.inventory));
+    const fog = fogThieves(s);
+    if (s.inventory.length >= 3 && chance(0.08 * fog.often)) return generateLingerer(chance(thiefChance(s) + fog.thief), pick(s.inventory));
     return undefined;
   }
 
@@ -309,6 +344,7 @@ export class ShopScene extends Phaser.Scene {
         onDecline: () => this.onDecline(),
         onCallWatch: () => this.onCallWatch(),
       }, checksFor(c.item, tools(this.state)), noticesOn(this.state) && c.item.stolen ? '⚠ On a Watch notice: reported stolen!' : undefined);
+      if (noticesOn(this.state) && c.item.stolen) hint(this, this.state, 'stolen', { x: 470, y: 200, point: { x: 906, y: 155 } });
       // The apprentice reads the hallmark while you chat (free: costs no patience).
       if (hasApprentice(this.state) && c.item.known.mark === undefined) {
         this.time.delayedCall(900, () => {
@@ -424,6 +460,7 @@ export class ShopScene extends Phaser.Scene {
         x: 905, y: 96,
         text: "That's wrong! A single failed test is enough to know it's a forgery. Press Done, then send the seller away.",
       });
+      if (!this.tutorial) hint(this, this.state, 'watch', { x: 905, y: 96 });
     }
 
     if (c.personality === 'conartist' || c.personality === 'shrewd') {
@@ -500,6 +537,7 @@ export class ShopScene extends Phaser.Scene {
     this.busy = true;
     this.ledger.lock();
     const r = callWatch(s, c);
+    r.reward = Math.round(r.reward * watchRewardMult(s));
     applyWatch(s, r);
     if (r.kind === 'forger') {
       s.log.fakesSpotted++;
@@ -522,6 +560,7 @@ export class ShopScene extends Phaser.Scene {
   private greetBrowser(c: Customer): void {
     this.dialog.say(c.name, pick(['…', 'Just looking.', 'Mm. Nice things you have here.', "Don't mind me."]));
     const growl = upgradeLevel(this.state, 'watchdog') > 0 && !!c.thief;
+    hint(this, this.state, 'browse', { x: 470, y: 200, point: { x: 906, y: 402 } });
     if (growl) sfx('error');
     this.ledger.showBrowser(c, {
       onKeepEye: () => {
@@ -549,6 +588,7 @@ export class ShopScene extends Phaser.Scene {
   private greetRequest(c: Customer): void {
     const r = this.offer;
     if (!r) return this.leave();
+    hint(this, this.state, 'request', { x: 470, y: 200, point: { x: 906, y: 542 } });
     const kind = ITEM_TYPES[r.typeId].names[0].toLowerCase();
     const rarity = RARITY[r.minRarity].name;
     this.dialog.say(c.name, `I'm hunting for ${aOrAn(kind)}, ${rarity} or finer. Find me one by day ${r.due} and I'll pay well over the odds.`);
