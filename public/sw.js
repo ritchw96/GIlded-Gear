@@ -1,5 +1,5 @@
 // Offline support for the installed web app: pages are network-first, built assets cache-first.
-const CACHE = 'gilded-gear-v1';
+const CACHE = 'gilded-gear-v2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest'])));

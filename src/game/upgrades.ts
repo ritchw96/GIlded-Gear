@@ -1,7 +1,8 @@
+import type { ToolSet } from './items';
 import type { GameState } from './state';
 
 /** Permanent improvements to the shop itself, bought with gold from the day summary. */
-export type ShopUpgradeId = 'cases' | 'lamps' | 'sign' | 'window' | 'tea' | 'apprentice';
+export type ShopUpgradeId = 'cases' | 'lamps' | 'sign' | 'window' | 'tea' | 'apprentice' | 'fork' | 'gauge';
 
 export interface ShopUpgradeDef {
   id: ShopUpgradeId;
@@ -16,27 +17,35 @@ export interface ShopUpgradeDef {
 export const SHOP_UPGRADES: ShopUpgradeDef[] = [
   {
     id: 'cases', name: 'Glass Display Cases', max: 2, blurb: 'More room on the shelves for stock.',
-    effect: (l) => `${12 + 3 * l} shelf spaces`, cost: (n) => [0, 450, 1100][n],
+    effect: (l) => `${12 + 3 * l} shelf spaces`, cost: (n) => [0, 320, 850][n],
   },
   {
     id: 'lamps', name: 'Gaslight Chandeliers', max: 3, blurb: 'Stock that gleams sells dearer.',
-    effect: (l) => `Buyers pay up to +${6 * l}%`, cost: (n) => [0, 300, 650, 1200][n],
+    effect: (l) => `Buyers pay up to +${8 * l}%`, cost: (n) => [0, 220, 480, 950][n],
   },
   {
     id: 'sign', name: 'Painted Shop Sign', max: 3, blurb: 'Draws more folk through the door.',
-    effect: (l) => `${8 + l} customers a day`, cost: (n) => [0, 350, 750, 1400][n],
+    effect: (l) => `${8 + l} customers a day`, cost: (n) => [0, 260, 560, 1050][n],
   },
   {
     id: 'window', name: 'Window Display', max: 2, blurb: 'Passers-by see what you have for sale.',
-    effect: (l) => `+${8 * l}% chance a customer comes to buy`, cost: (n) => [0, 280, 700][n],
+    effect: (l) => `+${8 * l}% chance a customer comes to buy`, cost: (n) => [0, 200, 520][n],
   },
   {
     id: 'tea', name: 'Tea Service', max: 2, blurb: 'A cup of tea makes anyone more patient.',
-    effect: (l) => `+${l} patience for every customer`, cost: (n) => [0, 220, 600][n],
+    effect: (l) => `+${l} patience for every customer`, cost: (n) => [0, 160, 420][n],
   },
   {
     id: 'apprentice', name: 'Apprentice Appraiser', max: 1, blurb: 'Checks every hallmark while you talk.',
-    effect: () => 'Hallmarks are read for free', cost: () => 900,
+    effect: () => 'Hallmarks are read for free', cost: () => 650,
+  },
+  {
+    id: 'fork', name: 'Aether Tuning Fork', max: 1, blurb: 'Fakes ring hollow when struck.',
+    effect: () => 'New test: catches master forgeries', cost: () => 380,
+  },
+  {
+    id: 'gauge', name: 'Gear Gauge', max: 1, blurb: 'Counts the teeth on clockwork.',
+    effect: () => 'New test for clockwork pieces', cost: () => 480,
   },
 ];
 
@@ -56,7 +65,7 @@ export function customersPerDay(s: GameState): number {
 
 /** Multiplier on what buyers are willing to pay. */
 export function buyerBonus(s: GameState): number {
-  return 1 + 0.06 * upgradeLevel(s, 'lamps');
+  return 1 + 0.08 * upgradeLevel(s, 'lamps');
 }
 
 export function buyerChanceBonus(s: GameState): number {
@@ -67,6 +76,10 @@ export function extraPatience(s: GameState): number {
   return upgradeLevel(s, 'tea');
 }
 
+export function tools(s: GameState): ToolSet {
+  return { fork: upgradeLevel(s, 'fork') > 0, gauge: upgradeLevel(s, 'gauge') > 0 };
+}
+
 export function hasApprentice(s: GameState): boolean {
   return upgradeLevel(s, 'apprentice') > 0;
 }
@@ -74,7 +87,7 @@ export function hasApprentice(s: GameState): boolean {
 /** Nightly running costs: lamp oil, wages and rent. Grows as the shop grows. */
 export function upkeep(s: GameState): number {
   const levels = Object.values(s.upgrades).reduce((a, b) => a + (b ?? 0), 0);
-  return 10 + 2 * Math.min(s.day, 20) + 8 * levels;
+  return 10 + 2 * Math.min(s.day, 20) + 3 * levels;
 }
 
 export function buyUpgrade(s: GameState, u: ShopUpgradeDef): boolean {

@@ -5,6 +5,7 @@ import type { GearLevels } from './workshop';
 import type { KitLevels } from './expedition';
 import { customersPerDay, upkeep, type ShopUpgrades } from './upgrades';
 import { clamp } from './rng';
+import { collectDebt, freshStory, type StoryState } from './story';
 
 const SAVE_KEY = 'gilded-gear-save-v1';
 
@@ -57,6 +58,12 @@ export interface GameState {
   expeditions: { delves: number; deepest: number };
   /** Market Events: auctions attended, best price fetched, and the day of the last fair. */
   fairs: { attended: number; best: number; lastDay: number };
+  /** The inherited debt and its instalments. */
+  story: StoryState;
+  /** Tutorial progress: false until the guided first day is finished or skipped. */
+  tutorialDone: boolean;
+  /** True the day after a night out: the shop opens late with fewer customers. */
+  lateStart?: boolean;
 }
 
 export function freshLog(s: Pick<GameState, 'gold' | 'reputation'>): DayLog {
@@ -69,14 +76,20 @@ export function newGame(): GameState {
     version: 1, player: defaultPlayer(), day: 1, ...base, inventory: [], customersPerDay: 8, customerIndex: 0, log: freshLog(base),
     materials: {}, raids: { fought: 0, won: 0 }, gear: {}, upgrades: {}, kit: {},
     expeditions: { delves: 0, deepest: 0 }, fairs: { attended: 0, best: 0, lastDay: 0 },
+    story: freshStory(), tutorialDone: false,
   };
 }
 
-/** Ends the night: pays the upkeep and opens the next day. */
-export function startNextDay(s: GameState): void {
+/** Customers lost the morning after a night out (you open late, bleary-eyed). */
+export const LATE_START_PENALTY = 3;
+
+/** Ends the night: pays the upkeep and any instalment due, then opens the next day. */
+export function startNextDay(s: GameState, opts: { late?: boolean } = {}): void {
   s.gold = Math.max(0, s.gold - upkeep(s));
+  collectDebt(s);
   s.day += 1;
-  s.customersPerDay = customersPerDay(s);
+  s.lateStart = !!opts.late;
+  s.customersPerDay = customersPerDay(s) - (s.lateStart ? LATE_START_PENALTY : 0);
   s.customerIndex = 0;
   s.log = freshLog(s);
 }
@@ -107,6 +120,9 @@ export function load(): GameState | null {
     s.kit ??= {};
     s.expeditions ??= { delves: 0, deepest: 0 };
     s.fairs ??= { attended: 0, best: 0, lastDay: 0 };
+    // Saves from before the debt existed: well-established shops start debt-free.
+    s.story ??= { ...freshStory(), introSeen: s.day > 1, cleared: s.day > 6 };
+    s.tutorialDone ??= true;
     return s;
   } catch {
     return null;

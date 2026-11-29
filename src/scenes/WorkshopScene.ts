@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
+import { playMusic } from '../audio/music';
 import { RES } from '../art/canvas';
 import { createItemView } from '../art/itemArt';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
@@ -43,6 +45,7 @@ export class WorkshopScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('shop');
     this.state = (this.registry.get('state') as GameState | undefined) ?? load() ?? newGame();
     this.registry.set('state', this.state);
     this.tab = 'craft';
@@ -190,6 +193,7 @@ export class WorkshopScene extends Phaser.Scene {
     if (!item) return;
     save(this.state);
     floatText(this, WIDTH / 2, 300, `${item.name} added to your shelves!`, '#b8f08a', 26);
+    sfx('craft');
     this.cameras.main.flash(250, 255, 220, 150);
     this.render();
   }
@@ -198,6 +202,7 @@ export class WorkshopScene extends Phaser.Scene {
     if (!upgradeIn(this.state, levels, g)) return;
     save(this.state);
     floatText(this, WIDTH / 2, 300, `${g.name}: ${g.effect(levels[g.id] ?? 0)}`, '#b8f08a', 24);
+    sfx('upgrade');
     this.cameras.main.flash(250, 255, 220, 150);
     this.render();
   }

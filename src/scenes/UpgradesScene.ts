@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
+import { playMusic } from '../audio/music';
 import { RES } from '../art/canvas';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
 import { load, newGame, save, type GameState } from '../game/state';
@@ -9,8 +11,8 @@ import { floatText, head, txt } from '../ui/text';
 import { setupCamera } from './camera';
 
 const PX = 90, PY = 84, PW = 1100, PH = 580;
-const ROW_Y = PY + 132;
-const ROW_H = 70;
+const ROW_Y = PY + 118;
+const ROW_H = 56;
 
 /** Shop & business upgrades: shelves, lighting, signage, staff. */
 export class UpgradesScene extends Phaser.Scene {
@@ -23,6 +25,7 @@ export class UpgradesScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('shop');
     this.state = (this.registry.get('state') as GameState | undefined) ?? load() ?? newGame();
     this.registry.set('state', this.state);
     setupCamera(this);
@@ -55,10 +58,10 @@ export class UpgradesScene extends Phaser.Scene {
     b.add(line);
 
     SHOP_UPGRADES.forEach((u, i) => {
-      const y = ROW_Y + 16 + i * ROW_H;
+      const y = ROW_Y + 12 + i * ROW_H;
       const lv = upgradeLevel(s, u.id);
       const maxed = lv >= u.max;
-      b.add(head(this, PX + 60, y - 24, u.name, 19, INK));
+      b.add(head(this, PX + 60, y - 22, u.name, 18, INK));
       const now = lv ? `Now: ${u.effect(lv)}` : u.blurb;
       b.add(txt(this, PX + 60, y + 2, now, 15, lv ? '#2f5e24' : INK_SOFT, { fontStyle: lv ? '600' : 'italic' }));
       if (!maxed) b.add(txt(this, PX + 300, y + 2, `Next: ${u.effect(lv + 1)}`, 15, INK_SOFT));
@@ -75,14 +78,14 @@ export class UpgradesScene extends Phaser.Scene {
       }
       const ok = !maxed && s.gold >= u.cost(lv + 1);
       const btn = new Button(this, PX + PW - 120, y, {
-        w: 150, h: 44, label: maxed ? 'Done' : lv ? 'Improve' : 'Buy', size: 17, variant: ok ? 'green' : undefined,
+        w: 150, h: 40, label: maxed ? 'Done' : lv ? 'Improve' : 'Buy', size: 17, variant: ok ? 'green' : undefined,
         onClick: () => this.buy(i),
       });
       btn.setEnabled(ok);
       b.add(btn);
       if (i < SHOP_UPGRADES.length - 1) {
         const l = this.add.graphics();
-        l.lineStyle(1, 0x8a6a40, 0.2).lineBetween(PX + 40, y + 34, PX + PW - 40, y + 34);
+        l.lineStyle(1, 0x8a6a40, 0.2).lineBetween(PX + 40, y + 28, PX + PW - 40, y + 28);
         b.add(l);
       }
     });
@@ -94,6 +97,7 @@ export class UpgradesScene extends Phaser.Scene {
     save(this.state);
     floatText(this, WIDTH / 2, 300, `${u.name}: ${u.effect(upgradeLevel(this.state, u.id))}`, '#b8f08a', 24);
     this.cameras.main.flash(250, 255, 220, 150);
+    sfx('upgrade');
     this.render();
   }
 

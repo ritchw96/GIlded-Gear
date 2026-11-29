@@ -78,9 +78,16 @@ Working title. Living document: update as decisions change.
    - **Desktop (Electron):** `npm run desktop` runs it; `npm run desktop:dist` builds an installer into `release/` (Windows NSIS; macOS DMG and Linux AppImage when built on those systems).
    - **Android (Capacitor):** `npm run android` builds, syncs and opens Android Studio (needs Android Studio + JDK to produce an APK/AAB). Locked to landscape.
    - **iOS (Capacitor):** on a Mac with Xcode, run `npx cap add ios` once, then `npm run ios`.
+8. ✅ Story, tuning and polish (v0.6):
+   - **Story hook** (`src/game/story.ts`, `LetterScene`): you inherit the shop from Great-Aunt Hesper along with her debt to the Cogwright Lending House. Mr. Silas Vane collects instalments on the evenings of days 7, 14, 21, 28 and 35 (500 / 1200 / 2400 / 4000 / 6000g). A missed instalment rolls into the next with 25% interest and costs reputation; a second miss (or missing the last) means foreclosure and a game-over letter. Paying in full wins the deed and the game carries on debt-free. Vane visits the shop the morning after each instalment; the HUD and the day summary show what is due.
+   - **Nights out cost you**: after a delve or a raid the shop opens late (3 fewer customers next day).
+   - **Tutorial** (`CoachScene`): the first day is guided by notes from Hesper's shop manual with arrows at the right controls. Three scripted customers: an honest seller (inspect, haggle), a con artist with a forgery (spot it, turn them away), and a buyer (quote, take a counter). Skippable at any point.
+   - **New inspection tools** (shop upgrades): the Aether Tuning Fork (strike the piece; plated base metal thunks instead of ringing) and the Gear Gauge (counts escapement teeth on watches, songbirds and compasses against the maker's pattern). Some rare forgeries are now *master forgeries* that pass every basic test and only these tools catch.
+   - **Audio** (`src/audio/`): everything synthesised with Web Audio, no files. Sound effects for the shop, inspection, combat, lockpicking, auctions and crafting; a generative score per mode (music-box waltz in the shop, dark drones in the Undercroft, a driving beat for raids, an oom-pah for the Fair). M mutes; there's a Sound toggle on the title and summary screens.
+   - **Balance** (`npm run sim -- <days> <runs>`): a headless simulation plays the economy with several player strategies and prints gold over time, debt-clearing and foreclosure rates. Current targets: a sharp player who delves clears the debt ~80% of the time, a casual one ~30%, and shop-only play almost never, so the night modes matter. Shop upgrades are cheaper and upkeep per improvement dropped to 3g, so upgrades pay for themselves; relics are a little less valuable.
+   - **Shipping**: `.github/workflows/pages.yml` publishes the web build to GitHub Pages on every push (one-time setup: Settings → Pages → Source: GitHub Actions). `.github/workflows/android.yml` builds a debug APK on demand (Actions tab → Build Android APK → Run workflow) or attaches it to a GitHub release when you push a `v*` tag. Building locally needs JDK 21 and the Android SDK.
 
 ## Open Questions
-- Setting and story: a named city? A reason you run the shop (inherited debt?).
-- Camera/look of the shop scene (side-on counter view vs. top-down shop floor).
-- Expedition Mode format and how it differs from Raid Mode.
 - Monetisation (premium vs. free).
+- What comes after the debt: a second act (a rival shop? a guild charter?) or a score/leaderboard for endless play.
+- A release-signed Android build (needs a keystore) and store listings.

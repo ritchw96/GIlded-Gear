@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
+import { playMusic } from '../audio/music';
 import * as THREE from 'three';
 import { RES } from '../art/canvas';
 import { createItemView } from '../art/itemArt';
@@ -58,6 +60,7 @@ export class ExpeditionScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('delve');
     this.state = (this.registry.get('state') as GameState | undefined) ?? load() ?? newGame();
     this.registry.set('state', this.state);
     this.run = newRun(this.state);
@@ -300,6 +303,7 @@ export class ExpeditionScene extends Phaser.Scene {
         const dmg = Math.round((10 + 6 * d) * (1 - 0.15 * r.lantern));
         if (!room.seen && chance(0.5 - 0.1 * r.lantern)) {
           world().delve.springTrap();
+          sfx('trap');
           this.hurt(dmg, 'Spikes!');
           this.showPanel('A Trapped Hall', `Click. Spikes burst from the floor before you can react. You take ${dmg} damage.`, [{ label: 'Onward', onClick: () => this.afterHurt() }]);
           break;
@@ -329,6 +333,7 @@ export class ExpeditionScene extends Phaser.Scene {
             r.hp += heal;
             r.picks++;
             r.blessed = true;
+            sfx('shrine');
             if (heal) this.floatAt('player', `+${heal} health`, '#b8f08a');
             this.refreshHud();
             this.showPanel('An Aether Shrine', `The light washes over you${heal ? `: +${heal} health` : ''}. A spare lockpick appears in your pocket, and your next treasure will be finer.`, [
@@ -395,6 +400,7 @@ export class ExpeditionScene extends Phaser.Scene {
       this.showPanel('A Trapped Hall', 'You leap the plate cleanly.', [{ label: 'Onward', onClick: () => this.onward() }]);
     } else {
       world().delve.springTrap();
+          sfx('trap');
       this.hurt(dmg, 'Spikes!');
       this.showPanel('A Trapped Hall', `Your heel catches the plate. You take ${dmg} damage.`, [{ label: 'Onward', onClick: () => this.afterHurt() }]);
     }
@@ -410,6 +416,7 @@ export class ExpeditionScene extends Phaser.Scene {
         this.showPanel('Disarmed', `The springs come loose in your hands: ${bagText(bag)}.`, [{ label: 'Onward', onClick: () => this.onward() }]);
       } else {
         world().delve.springTrap();
+          sfx('trap');
         this.hurt(dmg, 'Spikes!');
         this.showPanel('A Trapped Hall', `The mechanism snaps shut. You take ${dmg} damage.`, [{ label: 'Onward', onClick: () => this.afterHurt() }]);
       }
@@ -434,6 +441,7 @@ export class ExpeditionScene extends Phaser.Scene {
   private openChest(smashed: boolean): void {
     const r = this.run;
     world().delve.openChest();
+    sfx('chest');
     const item = lootItem(r.depth, r.blessed ? 1 : 0, smashed);
     r.blessed = false;
     const gold = randInt(5, 15) * (r.depth + 1);
@@ -506,6 +514,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const diff = Math.abs(((L.angle - L.zone + 540) % 360) - 180);
     if (diff <= L.width / 2) {
       L.pins++;
+      sfx('pick');
       this.cameras.main.flash(120, 255, 230, 160);
       if (L.pins >= L.need) {
         this.time.delayedCall(250, () => this.endLock(true));
@@ -516,6 +525,7 @@ export class ExpeditionScene extends Phaser.Scene {
       L.width = Math.max(14, L.width * 0.9);
     } else {
       this.run.picks--;
+      sfx('snap');
       this.refreshHud();
       this.cameras.main.shake(150, 0.006);
       floatText(this, WIDTH / 2, 170, 'Snap! A pick breaks', '#ffa08a', 22);
@@ -639,10 +649,12 @@ export class ExpeditionScene extends Phaser.Scene {
       if (intent === 'dodge') return this.time.delayedCall(450, () => this.endTurn());
       w.monsterLunge(() => {
         if (res.taken > 0) {
+          sfx(intent === 'heavy' ? 'heavy' : 'hurt');
           w.playerHurt();
           this.floatAt('player', `−${res.taken}`, '#ff8a6a', intent === 'heavy' ? 30 : 24);
           this.cameras.main.shake(intent === 'heavy' ? 260 : 140, intent === 'heavy' ? 0.01 : 0.004);
         }
+        if (a === 'brace') sfx('block');
         if (a === 'brace' && f.hp < hpBefore) {
           w.monsterHurt();
           this.floatAt('prop', `−${hpBefore - f.hp}`, '#ffe0a0');
@@ -659,6 +671,7 @@ export class ExpeditionScene extends Phaser.Scene {
           if (intent === 'dodge') w.monsterDodge();
           this.floatAt('prop', 'Miss', '#d8d0c0');
         } else {
+          sfx(a === 'heavy' ? 'heavy' : 'hit');
           w.monsterHurt();
           this.floatAt('prop', `−${res.dealt}`, a === 'heavy' ? '#ffd060' : '#ffe0a0', a === 'heavy' ? 32 : 26);
           this.drawFoe();
@@ -666,6 +679,7 @@ export class ExpeditionScene extends Phaser.Scene {
         this.time.delayedCall(350, monsterTurn);
       });
     } else if (a === 'tonic') {
+      sfx('drink');
       this.floatAt('player', `+${res.healed}`, '#b8f08a');
       this.refreshHud();
       this.time.delayedCall(450, monsterTurn);
@@ -685,6 +699,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const r = this.run;
     const warden = f.kind === 'behemoth';
     r.kills++;
+    sfx(warden ? 'fanfare' : 'victory');
     world().delve.monsterDie(() => {
       this.busy = false;
       this.clearFloaters();
@@ -722,6 +737,7 @@ export class ExpeditionScene extends Phaser.Scene {
     const s = this.state;
     const r = this.run;
     const defeat = outcome === 'defeat';
+    sfx(defeat ? 'defeat' : 'good');
     const items = defeat ? (r.satchel.length ? [pick(r.satchel)] : []) : r.satchel;
     const lost = r.satchel.length - items.length;
     const mats = addMaterials({}, r.mats, defeat ? 0.5 : 1);
@@ -772,7 +788,7 @@ export class ExpeditionScene extends Phaser.Scene {
 
   private leave(nextDay: boolean): void {
     const s = this.state;
-    if (nextDay) startNextDay(s);
+    if (nextDay) startNextDay(s, { late: true });
     save(s);
     this.cameras.main.fadeOut(500, 0, 0, 0);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(nextDay ? 'Shop' : 'Summary'));

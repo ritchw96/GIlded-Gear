@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playMusic } from '../audio/music';
 import { RES } from '../art/canvas';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
 import { COATS, EYES, HAIR, SKINS, TRIMS, type HatStyle, type Look, type Outfit, type Species } from '../game/customers';
@@ -57,6 +58,7 @@ export class CreatorScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('title');
     setupCamera(this);
     const saved = load();
     this.player = structuredClone(this.mode === 'edit' && saved ? saved.player : defaultPlayer());
@@ -264,7 +266,7 @@ export class CreatorScene extends Phaser.Scene {
       state.player = this.player;
       save(state);
       this.registry.set('state', state);
-      this.leave('Shop');
+      this.leave('Letter');
     } else {
       const state = load() ?? newGame();
       state.player = this.player;
@@ -274,9 +276,9 @@ export class CreatorScene extends Phaser.Scene {
     }
   }
 
-  private leave(to: 'Shop' | 'Title'): void {
+  private leave(to: 'Letter' | 'Title'): void {
     this.removeNameInput();
     this.cameras.main.fadeOut(400, 0, 0, 0);
-    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(to));
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(to, to === 'Letter' ? { kind: 'intro' } : undefined));
   }
 }

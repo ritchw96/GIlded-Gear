@@ -1,4 +1,5 @@
 ﻿import Phaser from 'phaser';
+import { playMusic } from '../audio/music';
 import { RES } from '../art/canvas';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
 import { estimateValue } from '../game/items';
@@ -6,10 +7,20 @@ import { FAIR_NAME, isFairNight, nextFairDay } from '../game/market';
 import { countMaterials } from '../game/materials';
 import { save, startNextDay, type GameState } from '../game/state';
 import { shelfCapacity, upkeep } from '../game/upgrades';
+import { COLLECTOR, debtDue, LATE_INTEREST, nextInstalment } from '../game/story';
 import { HEIGHT, INK, INK_FAINT, INK_SOFT, WIDTH } from '../theme';
 import { Button } from '../ui/Button';
 import { head, txt } from '../ui/text';
 import { setupCamera } from './camera';
+import { soundToggle } from '../ui/soundToggle';
+
+/** The ledger row for the inherited debt. */
+function debtRow(s: GameState): [string, string, string?] {
+  const n = nextInstalment(s);
+  if (!n) return ['Debt to the Lending House', s.story.cleared ? 'Paid in full' : '—', '#2f5e24'];
+  if (n.day <= s.day) return ['Instalment due TONIGHT', `${n.amount}g`, '#9a2a18'];
+  return ['Next instalment', `${n.amount}g on day ${n.day} (${n.day - s.day} days)`];
+}
 
 type Dest = 'Shop' | 'Raid' | 'Workshop' | 'Upgrades' | 'Expedition' | 'Auction';
 
@@ -20,6 +31,7 @@ export class SummaryScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('shop');
     const s = this.registry.get('state') as GameState;
     const L = s.log;
     setupCamera(this);
@@ -45,14 +57,15 @@ export class SummaryScene extends Phaser.Scene {
       ['Forgeries turned away', `${L.fakesSpotted}`],
       ['Raid materials in store', `${countMaterials(s.materials)}`],
       ['Upkeep due tonight', `−${upkeep(s)}g`, '#9a2a18'],
+      debtRow(s),
     ];
     rows.forEach(([label, value, color], i) => {
-      const ry = y + 122 + i * 40;
+      const ry = y + 118 + i * 37;
       txt(this, lx, ry, label, 20, INK_SOFT);
       txt(this, lx + lw, ry, value, 20, color ?? INK, { fontStyle: '600' }).setOrigin(1, 0);
       const g = this.add.graphics();
       g.lineStyle(1, 0x8a6a40, 0.25);
-      g.lineBetween(lx, ry + 32, lx + lw, ry + 32);
+      g.lineBetween(lx, ry + 30, lx + lw, ry + 30);
     });
 
     const note = L.fakesBought > 0
@@ -61,7 +74,16 @@ export class SummaryScene extends Phaser.Scene {
     txt(this, lx + lw / 2, y + 456, note, 18, L.fakesBought > 0 ? '#9a2a18' : '#2f5e24', {
       fontStyle: 'italic', align: 'center', wordWrap: { width: lw },
     }).setOrigin(0.5, 0);
-    txt(this, lx + lw / 2, y + 520, 'Upkeep (rent, lamp oil, wages) is paid when the night ends.', 15, INK_FAINT, { fontStyle: 'italic' }).setOrigin(0.5, 0);
+    const due = debtDue(s);
+    const short = due > 0 ? due - (s.gold - upkeep(s)) : 0;
+    const footer = due > 0
+      ? short > 0
+        ? `${COLLECTOR} calls tonight for ${due}g and you are ${short}g short! ` + (isFairNight(s)
+          ? 'A sale at the Fair could cover it.'
+          : `What's missing rolls over with ${Math.round(LATE_INTEREST * 100)}% interest; miss two and you lose the shop.`)
+        : `${COLLECTOR} calls tonight for ${due}g. Your strongbox can cover it.`
+      : 'Upkeep (rent, lamp oil, wages) and any instalment are paid when the night ends.';
+    txt(this, lx + lw / 2, y + 518, footer, 15, short > 0 ? '#9a2a18' : INK_FAINT, { fontStyle: 'italic', align: 'center', wordWrap: { width: lw } }).setOrigin(0.5, 0);
 
     // Divider between the ledger and the evening plans
     const div = this.add.graphics();
@@ -95,12 +117,13 @@ export class SummaryScene extends Phaser.Scene {
       13, fair ? '#2f5e24' : INK_FAINT, { fontStyle: 'italic' }).setOrigin(0.5, 0);
 
     this.add.existing(new Button(this, cx, y + h - 62, {
-      w: bw, h: 58, label: `Rest & Open Day ${s.day + 1}`, size: 18,
+      w: bw, h: 58, label: due > 0 ? `Pay Vane & Open Day ${s.day + 1}` : `Rest & Open Day ${s.day + 1}`, size: 18,
       onClick: () => {
         startNextDay(s);
         go('Shop');
       },
     }));
+    soundToggle(this, x + w - 30, y + h + 22, '#e8d8b0');
     this.cameras.main.fadeIn(500, 0, 0, 0);
   }
 }

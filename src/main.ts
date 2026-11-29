@@ -17,8 +17,11 @@ import { WorkshopScene } from './scenes/WorkshopScene';
 import { UpgradesScene } from './scenes/UpgradesScene';
 import { ExpeditionScene } from './scenes/ExpeditionScene';
 import { AuctionScene } from './scenes/AuctionScene';
+import { LetterScene } from './scenes/LetterScene';
+import { CoachScene } from './scenes/CoachScene';
 import { HEIGHT, WIDTH, ZOOM } from './theme';
 import { setWorld } from './world';
+import { initAudio } from './audio/engine';
 import { World } from './world/World';
 
 async function loadFonts(): Promise<void> {
@@ -29,6 +32,8 @@ async function loadFonts(): Promise<void> {
     // Fall back to system serif fonts.
   }
 }
+
+initAudio();
 
 loadFonts().then(() => {
   // The HD-2D world renders on its own canvas underneath the transparent Phaser UI.
@@ -46,7 +51,7 @@ loadFonts().then(() => {
       height: HEIGHT * ZOOM,
     },
     input: { activePointers: 2 },
-    scene: [BootScene, TitleScene, CreatorScene, ShopScene, InspectScene, RaidScene, SummaryScene, WorkshopScene, UpgradesScene, ExpeditionScene, AuctionScene, GalleryScene],
+    scene: [BootScene, TitleScene, CreatorScene, ShopScene, InspectScene, RaidScene, SummaryScene, WorkshopScene, UpgradesScene, ExpeditionScene, AuctionScene, LetterScene, GalleryScene, CoachScene],
   });
 
   const sync = () => world.setRect(game.canvas.getBoundingClientRect());

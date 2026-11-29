@@ -187,7 +187,7 @@ export function resolveTurn(run: Run, f: Foe, a: Action): TurnResult {
 
 export function rarityForDepth(depth: number, bonus = 0): Rarity {
   const d = depth + bonus;
-  return weighted<Rarity>([[0, bonus ? 0 : Math.max(5, 50 - d * 14)], [1, 34], [2, 10 + d * 9], [3, 2 + d * 4 + (bonus ? 4 : 0)]]);
+  return weighted<Rarity>([[0, bonus ? 0 : Math.max(8, 58 - d * 14)], [1, 32], [2, 6 + d * 8], [3, 1 + d * 3 + (bonus ? 3 : 0)]]);
 }
 
 /** A genuine relic found in the dungeon: dusty, but real. */
@@ -198,7 +198,7 @@ export function lootItem(depth: number, bonus = 0, damaged = false, force?: Rari
   it.baseValue = Math.round(ITEM_TYPES[it.typeId].base * RARITY_MULT[rarity] * rand(0.9, 1.2));
   const prefix = [['Dusty', 'Forgotten', 'Buried', 'Tarnished'], ['Old', 'Ancestral', 'Vaulted', 'Etched'], ['Sunken', 'Arcane', 'Ancient', 'Gilded'], ['Lost', 'Fabled', 'Starforged', 'Mythic']][rarity];
   it.name = `${pick(prefix)} ${it.name.split(' ').slice(1).join(' ')}`;
-  it.condition = Math.round(rand(0.55, 0.95) * (damaged ? 0.55 : 1) * 100) / 100;
+  it.condition = Math.round(rand(0.42, 0.88) * (damaged ? 0.55 : 1) * 100) / 100;
   it.paid = 0;
   return it;
 }

@@ -1,21 +1,26 @@
 import Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
+import { playMusic } from '../audio/music';
 import { RES } from '../art/canvas';
 import { createItemView } from '../art/itemArt';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
 import { generateBuyer, generateSeller, type Customer } from '../game/customers';
 import { TIPS, say } from '../game/dialogue';
 import { buyerRespond, sellerRespond, type HaggleResult } from '../game/haggle';
-import { CHECKS, checkResult, estimateValue, isSuspect, type CheckId, type Item } from '../game/items';
+import { CHECKS, checkResult, checksFor, estimateValue, isSuspect, type CheckId, type Item } from '../game/items';
 import { chance, pick } from '../game/rng';
-import { changeRep, load, newGame, save, type GameState } from '../game/state';
+import { changeRep, LATE_START_PENALTY, load, newGame, save, type GameState } from '../game/state';
 import { INK, INK_FAINT, INK_SOFT, RARITY } from '../theme';
 import { DialogBox } from '../ui/DialogBox';
 import { Hud } from '../ui/Hud';
 import { Ledger } from '../ui/Ledger';
 import { fitWidth, floatText, head, txt } from '../ui/text';
 import { world } from '../world';
-import { buyerBonus, buyerChanceBonus, customersPerDay, extraPatience, hasApprentice, shelfCapacity, upgradeLevel } from '../game/upgrades';
+import { buyerBonus, buyerChanceBonus, customersPerDay, extraPatience, hasApprentice, shelfCapacity, tools, upgradeLevel } from '../game/upgrades';
 import { setupCamera } from './camera';
+import { COLLECTOR, LENDER, nextInstalment, VANE_LOOK, vaneLines, type StoryEvent } from '../game/story';
+import type { CoachNote, CoachScene } from './CoachScene';
+import { Button } from '../ui/Button';
 import type { InspectData } from './InspectScene';
 
 // The appraisal card (a close-up of the item on the counter), bottom-left.
@@ -32,20 +37,30 @@ export class ShopScene extends Phaser.Scene {
   private customer?: Customer;
   private tooltip?: Phaser.GameObjects.Container;
   private busy = false;
+  private tutorial = false;
 
   constructor() {
     super('Shop');
   }
 
   create(): void {
+    playMusic('shop');
     this.state = (this.registry.get('state') as GameState | undefined) ?? load() ?? newGame();
     this.registry.set('state', this.state);
     this.customer = this.tooltip = this.cardItem = undefined;
+
+    // Story beats that take over the whole screen: the inheritance letter, paying off the debt, foreclosure.
+    const story = this.state.story;
+    const ev = story.event;
+    if (!story.introSeen || ev?.kind === 'cleared' || ev?.kind === 'foreclosed') {
+      this.scene.start('Letter', { kind: !story.introSeen ? 'intro' : ev!.kind });
+      return;
+    }
     this.busy = false;
 
     setupCamera(this);
     const w = world();
-    this.state.customersPerDay = customersPerDay(this.state);
+    this.state.customersPerDay = customersPerDay(this.state) - (this.state.lateStart ? LATE_START_PENALTY : 0);
     w.setShelfCapacity(shelfCapacity(this.state));
     w.setLampLevel(upgradeLevel(this.state, 'lamps'));
     w.setKeeper(this.state.player.look);
@@ -75,8 +90,108 @@ export class ShopScene extends Phaser.Scene {
       if (item) this.showTooltip(item, p.worldX, p.worldY);
     });
 
+    // The guided first day.
+    if (!this.state.tutorialDone && (this.state.day > 1 || this.state.customerIndex > 0)) this.state.tutorialDone = true;
+    this.tutorial = !this.state.tutorialDone;
+    if (this.tutorial) this.scene.launch('Coach', { onSkip: () => this.endTutorial() });
+    else if (this.scene.isActive('Coach')) this.scene.stop('Coach');
+
     this.cameras.main.fadeIn(500, 0, 0, 0);
-    this.time.delayedCall(700, () => this.nextCustomer());
+    this.time.delayedCall(700, () => (ev ? this.vaneVisit(ev) : this.nextCustomer()));
+  }
+
+  // ----- tutorial -----
+
+  private coach(n: CoachNote): void {
+    if (!this.tutorial) return;
+    (this.scene.get('Coach') as CoachScene).show(n);
+  }
+
+  private coachHide(): void {
+    if (this.tutorial) (this.scene.get('Coach') as CoachScene).hide();
+  }
+
+  private endTutorial(): void {
+    this.tutorial = false;
+    this.state.tutorialDone = true;
+    save(this.state);
+    this.scene.stop('Coach');
+  }
+
+  /** The first three customers of the first day are scripted: an honest seller, a con artist, then a buyer. */
+  private tutorialCustomer(n: number): Customer | undefined {
+    const s = this.state;
+    if (n === 1) {
+      for (let i = 0; i < 40; i++) {
+        const c = generateSeller(s.reputation, { personality: 'honest', fake: false });
+        if (c.item.rarity >= 1 && c.ask < s.gold * 0.6) return c;
+      }
+    }
+    if (n === 2) {
+      for (let i = 0; i < 40; i++) {
+        const c = generateSeller(s.reputation, { personality: 'conartist', fake: true });
+        if (c.item.badChecks.includes('weight') && c.item.badChecks.length >= 2) return c;
+      }
+    }
+    if (n === 3 && s.inventory.length) {
+      const c = generateBuyer(s.reputation, s.inventory[0], buyerBonus(s) * 1.15);
+      return c;
+    }
+    return undefined;
+  }
+
+  private tutorialGreet(c: Customer): void {
+    if (!this.tutorial) return;
+    const n = this.state.customerIndex;
+    if (c.intent === 'buy') {
+      this.coach({
+        x: 520, y: 250, point: { x: 1000, y: 542 },
+        text: `A buyer wants something from your shelf. You paid ${c.item.paid ?? 0}g for it. Set a price with − and +, then Quote Price. ` +
+          'Ask too much and they counter: you can Take their offer. Push too hard and they leave.',
+      });
+    } else if (n === 1) {
+      this.coach({
+        x: 400, y: 250, point: { x: 300, y: 468 },
+        text: 'A customer wants to sell you something. Before you pay a copper, make sure it is genuine: tap the item card (or Inspect the Item) to examine it.',
+      });
+    } else if (n === 2) {
+      this.coach({
+        x: 520, y: 250, point: { x: 300, y: 468 },
+        text: "Hmm. This one won't meet your eye. Inspect the piece closely, but be quick: shifty sellers lose patience every time you check something.",
+      });
+    }
+  }
+
+  /** Mr. Vane calls in the morning after an instalment fell due, then leaves. */
+  private vaneVisit(ev: StoryEvent): void {
+    this.busy = true;
+    this.ledger.idle(`${COLLECTOR} of ${LENDER} has called about the debt.`);
+    sfx('bell');
+    world().spawnCustomer(VANE_LOOK, () => {
+      if (!this.scene.isActive()) return;
+      const lines = vaneLines(this.state, ev);
+      let i = 0;
+      const btn = new Button(this, 1150, 668, { w: 200, h: 46, size: 16, label: 'Continue', onClick: () => step() });
+      this.add.existing(btn);
+      const step = () => {
+        if (i < lines.length) {
+          this.dialog.say(COLLECTOR, lines[i++]);
+          if (i === lines.length) btn.setLabel(ev.kind === 'paid' ? 'Good day, sir' : 'I understand');
+          return;
+        }
+        btn.destroy();
+        this.dialog.hide();
+        this.state.story.event = undefined;
+        save(this.state);
+        world().customerLeave(() => {
+          if (!this.scene.isActive()) return;
+          this.busy = false;
+          this.ledger.idle(pick(TIPS));
+          this.time.delayedCall(400, () => this.nextCustomer());
+        });
+      };
+      step();
+    });
   }
 
   // ----- customer flow -----
@@ -87,16 +202,31 @@ export class ShopScene extends Phaser.Scene {
       this.endDay();
       return;
     }
+    if (this.tutorial && s.customerIndex === 3) {
+      this.coach({
+        x: 475, y: 180, ok: 'Got it',
+        onOk: () => {
+          this.endTutorial();
+          this.nextCustomer();
+        },
+        text: "That's the whole trade: inspect, haggle, shelve, sell. Serve the rest of today's customers on your own.\n\n" +
+          'At closing time you can improve the shop, craft in the Workshop, or spend the night delving the Undercroft for relics. ' +
+          `And mind the debt: ${COLLECTOR} calls on the evening of day ${nextInstalment(s)?.day ?? 7}.`,
+      });
+      return;
+    }
     s.customerIndex++;
     this.hud.set(s);
 
     const full = s.inventory.length >= shelfCapacity(s);
     const wantsBuy = s.inventory.length > 0 && (full || chance(0.38 + s.reputation / 400 + buyerChanceBonus(s)));
-    const c = wantsBuy ? generateBuyer(s.reputation, pick(s.inventory), buyerBonus(s)) : generateSeller(s.reputation);
+    const c = (this.tutorial ? this.tutorialCustomer(s.customerIndex) : undefined)
+      ?? (wantsBuy ? generateBuyer(s.reputation, pick(s.inventory), buyerBonus(s)) : generateSeller(s.reputation));
     const tea = extraPatience(s);
     c.patience += tea;
     c.maxPatience += tea;
     this.customer = c;
+    sfx('bell');
     world().spawnCustomer(c.look, () => {
       if (this.customer === c && this.scene.isActive()) this.greet(c);
     });
@@ -114,7 +244,7 @@ export class ShopScene extends Phaser.Scene {
         onOffer: (amount) => this.onOffer(amount),
         onPayAsk: () => this.buyItem(c.ask),
         onDecline: () => this.onDecline(),
-      });
+      }, checksFor(c.item, tools(this.state)));
       // The apprentice reads the hallmark while you chat (free: costs no patience).
       if (hasApprentice(this.state) && c.item.known.mark === undefined) {
         this.time.delayedCall(900, () => {
@@ -135,6 +265,7 @@ export class ShopScene extends Phaser.Scene {
         onRefuse: () => this.onRefuse(),
       });
     }
+    this.tutorialGreet(c);
   }
 
   private showCard(item: Item): void {
@@ -161,19 +292,50 @@ export class ShopScene extends Phaser.Scene {
     if (!c || this.busy || c.intent !== 'sell' || this.scene.isActive('Inspect')) return;
     this.input.enabled = false;
     this.hideCard();
+    this.coach({
+      x: 905, y: 96,
+      text: 'Three tests give a forgery away:\n• Loupe: tap the hallmark plate and read the maker\'s name. Misspelt or blurred? Fake.\n' +
+        '• Aether Lamp: shine it on the guild sigil. Red casting seams? Fake.\n• Weigh: too light for its metal? Fake.\n\nPress Done when you\'re satisfied.',
+    });
     const data: InspectData = {
       item: c.item,
       isDone: (id) => c.item.known[id] !== undefined,
+      checks: checksFor(c.item, tools(this.state)),
       onCheck: (id) => {
         this.onCheck(id);
         return this.customer === c && !this.busy;
       },
       onClose: () => {
         this.input.enabled = true;
-        if (this.customer === c && !this.busy) this.showCard(c.item);
+        if (this.customer === c && !this.busy) {
+          this.showCard(c.item);
+          this.tutorialAfterInspect(c);
+        }
       },
     };
     this.scene.launch('Inspect', data);
+    if (this.tutorial) this.scene.bringToTop('Coach');
+  }
+
+  private tutorialAfterInspect(c: Customer): void {
+    if (!this.tutorial) return;
+    if (isSuspect(c.item)) {
+      this.coach({
+        x: 520, y: 250, point: { x: 1072, y: 660 },
+        text: 'A failed test means a forgery. Buy it and you lose your gold; sell it on and buyers may spot it, which ruins your reputation. Send them away.',
+      });
+    } else if (checksFor(c.item, tools(this.state)).some((k) => c.item.known[k] === undefined)) {
+      this.coach({
+        x: 520, y: 250, point: { x: 1072, y: 244 },
+        text: "You haven't run every test yet. Inspect it again and try the Loupe, the Aether Lamp and the Scale.",
+      });
+    } else {
+      this.coach({
+        x: 520, y: 250, point: { x: 1000, y: 542 },
+        text: "Every test passed: it's genuine. Now haggle. Set an offer below their asking price with − and +, then Make Offer. " +
+          'Start low (around half the price guide) and let them counter. Each counter costs them patience.',
+      });
+    }
   }
 
   private closeInspect(): void {
@@ -190,6 +352,13 @@ export class ShopScene extends Phaser.Scene {
     c.item.known[check] = res.ok;
     this.ledger.showCheckResult(check, res);
     this.flashCard(res.ok);
+    sfx(res.ok ? 'good' : 'error');
+    if (!res.ok) {
+      this.coach({
+        x: 905, y: 96,
+        text: "That's wrong! A single failed test is enough to know it's a forgery. Press Done, then send the seller away.",
+      });
+    }
 
     if (c.personality === 'conartist' || c.personality === 'shrewd') {
       c.patience -= 1;
@@ -220,6 +389,8 @@ export class ShopScene extends Phaser.Scene {
       this.dialog.say(c.name, say(c.personality === 'conartist' ? 'caught' : 'shocked'));
       this.state.log.fakesSpotted++;
       floatText(this, FLOAT_X, FLOAT_Y, 'Forgery avoided!', '#b8f08a');
+      sfx('good');
+      this.coach({ x: 520, y: 250, text: 'Well caught. Con artists are bolder when your reputation is low; honest dealing keeps them away.' });
     } else {
       this.dialog.say(c.name, say('leave.polite'));
     }
@@ -235,6 +406,7 @@ export class ShopScene extends Phaser.Scene {
     this.dialog.say(c.name, say('seller.accept'));
 
     s.gold -= price;
+    sfx('coin');
     c.item.paid = price;
     s.inventory.push(c.item);
     s.log.bought++;
@@ -243,6 +415,10 @@ export class ShopScene extends Phaser.Scene {
     this.hud.set(s, -price);
     this.hideCard();
     world().stowCounterItem(s.inventory.length - 1, () => world().setStock(s.inventory));
+    this.coach({
+      x: 520, y: 250,
+      text: `Bought for ${price}g! It goes on your shelves. Tap anything on the shelves to see what you paid and what you know about it.`,
+    });
     this.leave();
   }
 
@@ -276,6 +452,7 @@ export class ShopScene extends Phaser.Scene {
       changeRep(s, -8);
       this.hud.set(s);
       floatText(this, FLOAT_X, FLOAT_Y, 'Forgery spotted!  −8 rep', '#ffa08a');
+      sfx('error');
       this.cameras.main.shake(250, 0.004);
       world().customerBounce();
       this.leave();
@@ -284,12 +461,14 @@ export class ShopScene extends Phaser.Scene {
 
     this.dialog.say(c.name, say('buyer.accept'));
     s.gold += price;
+    sfx('sell');
     s.inventory = s.inventory.filter((i) => i.id !== item.id);
     s.log.sold++;
     s.log.earned += price;
     changeRep(s, item.isFake ? -2 : 1);
     this.hud.set(s, price);
     const profit = price - (item.paid ?? 0);
+    this.coachHide();
     floatText(this, FLOAT_X, FLOAT_Y, `Profit ${profit >= 0 ? '+' : ''}${profit}g`, profit >= 0 ? '#b8f08a' : '#ffa08a');
     world().setStock(s.inventory);
     this.leave();
@@ -318,6 +497,7 @@ export class ShopScene extends Phaser.Scene {
         world().customerBounce();
         break;
       case 'leave':
+        sfx('error');
         this.dialog.say(c.name, say('leave.angry'));
         changeRep(this.state, -1);
         this.hud.set(this.state);
@@ -372,7 +552,7 @@ export class ShopScene extends Phaser.Scene {
     c.add(fitWidth(head(this, 28, 26, item.name, 17, RARITY[item.rarity].ink), w - 56));
     c.add(txt(this, 28, 52, `${RARITY[item.rarity].name} · ${Math.round(item.condition * 100)}% condition`, 16, INK_SOFT, { fontStyle: 'italic' }));
     c.add(txt(this, 28, 76, `Paid ${item.paid ?? '?'}g  ·  Est. value ~${estimateValue(item)}g`, 16, INK));
-    const notes = CHECKS.map((ch) => {
+    const notes = CHECKS.filter((ch) => ['mark', 'weight', 'craft'].includes(ch.id) || item.known[ch.id] !== undefined).map((ch) => {
       const k = item.known[ch.id];
       return `${ch.label} ${k === undefined ? '–' : k ? '✔' : '✘'}`;
     }).join('    ');

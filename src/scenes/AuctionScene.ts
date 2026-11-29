@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
+import { playMusic } from '../audio/music';
 import { RES } from '../art/canvas';
 import { createItemView } from '../art/itemArt';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
@@ -49,6 +51,7 @@ export class AuctionScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('fair');
     this.state = (this.registry.get('state') as GameState | undefined) ?? load() ?? newGame();
     this.registry.set('state', this.state);
     this.bidders = makeBidders(6);
@@ -173,6 +176,7 @@ export class AuctionScene extends Phaser.Scene {
       this.price = next;
       this.going = 0;
       world().auction.bid(i);
+      sfx('bid');
       this.say(i, `${next}g!`);
       this.priceText.setText(`${next}g`);
       this.leaderText.setText(`${this.bidders[i].name}, ${this.bidders[i].title}${this.price < this.reserve ? ' · below reserve' : ''}`);
@@ -211,6 +215,7 @@ export class AuctionScene extends Phaser.Scene {
     this.results.push({ item: it, outcome: 'exposed', price: 0 });
     this.say(this.bidders.indexOf(b), 'A forgery!');
     this.cameras.main.shake(300, 0.006);
+    sfx('error');
     world().auction.showLot(null);
     floatText(this, WIDTH / 2, 220, 'Forgery exposed!  −12 rep', '#ffa08a', 30);
     this.showPanel('Scandal!', `${b.name} examines the ${it.name} and declares it a fake. The house confiscates it, and the gossip will cost you reputation.`, [
@@ -224,6 +229,7 @@ export class AuctionScene extends Phaser.Scene {
     const it = this.lots[this.lotIndex];
     const s = this.state;
     world().auction.gavel();
+    sfx('gavel');
     this.cameras.main.flash(150, 255, 230, 180);
     if (this.leader < 0 || this.price < this.reserve) {
       this.say('podium', 'No sale.');
@@ -240,6 +246,7 @@ export class AuctionScene extends Phaser.Scene {
     s.fairs.best = Math.max(s.fairs.best, this.price);
     changeRep(s, it.isFake ? -4 : it.rarity >= 2 ? 2 + it.rarity : 1);
     this.results.push({ item: it, outcome: 'sold', price: this.price, buyer: buyer.name });
+    sfx('sell');
     this.say('podium', `Sold, ${this.price}g!`);
     world().auction.showLot(null);
     const profit = net - (it.paid ?? 0);

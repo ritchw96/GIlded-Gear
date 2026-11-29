@@ -1,7 +1,7 @@
 {
   "name": "steampunk-pawn-shop",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,7 +14,8 @@
     "desktop:dist": "npm run build && electron-builder",
     "mobile:sync": "npm run build && cap sync",
     "android": "npm run build && cap sync android && cap open android",
-    "ios": "npm run build && cap sync ios && cap open ios"
+    "ios": "npm run build && cap sync ios && cap open ios",
+    "sim": "rolldown scripts/sim/balance.ts --platform node --format esm -o node_modules/.cache/sim.mjs --log-level warn && node node_modules/.cache/sim.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",

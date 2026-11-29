@@ -1,3 +1,4 @@
+import { sfx } from '../audio/sfx';
 import * as THREE from 'three';
 import {
   BloomEffect, EffectComposer, EffectPass, KernelSize, RenderPass, TiltShiftEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
@@ -776,6 +777,7 @@ export class RaidWorld {
       if (d < 0.4) {
         this.scene.remove(p.mesh);
         this.pickups.splice(i, 1);
+        sfx('pickup');
         if (p.mat) {
           this.loot[p.mat] = (this.loot[p.mat] ?? 0) + 1;
           this.events.loot(this.loot);

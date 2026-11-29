@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
 import { RES } from '../art/canvas';
 import { buttonTexture, type ButtonState, type ButtonVariant } from '../art/uiArt';
 import { head } from './text';
@@ -46,6 +47,7 @@ export class Button extends Phaser.GameObjects.Container {
     this.on('pointerup', () => {
       if (!this.enabled) return;
       this.show(this.hovering ? 'hover' : 'idle');
+      sfx('click');
       opts.onClick();
     });
   }

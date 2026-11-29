@@ -1,14 +1,47 @@
-import { pick, rand, randInt, seeded, shuffle, uid, weighted } from './rng';
+import { chance, pick, rand, randInt, seeded, shuffle, uid, weighted } from './rng';
 
 export type ItemTypeId = 'watch' | 'compass' | 'lantern' | 'bird' | 'dagger' | 'goggles' | 'flask';
-export type CheckId = 'mark' | 'weight' | 'craft';
+export type CheckId = 'mark' | 'weight' | 'craft' | 'tone' | 'gears';
 export type Rarity = 0 | 1 | 2 | 3;
 
 export const CHECKS: { id: CheckId; label: string; button: string }[] = [
   { id: 'mark', label: 'Hallmark', button: 'Hallmark' },
   { id: 'weight', label: 'Weight', button: 'Weigh' },
   { id: 'craft', label: 'Workmanship', button: 'Examine' },
+  { id: 'tone', label: 'Ring', button: 'Strike' },
+  { id: 'gears', label: 'Gear train', button: 'Gauge' },
 ];
+
+/** Item types with a gear train the Gear Gauge can measure. */
+export const MECHANICAL: ItemTypeId[] = ['watch', 'bird', 'compass'];
+
+/** Which inspection tools the shop owns beyond the basic three. */
+export interface ToolSet {
+  fork: boolean;
+  gauge: boolean;
+}
+
+/** The tests that can be run on this item with the tools at hand. */
+export function checksFor(i: Item, tools: ToolSet): CheckId[] {
+  const out: CheckId[] = ['mark', 'weight', 'craft'];
+  if (tools.fork) out.push('tone');
+  if (tools.gauge && MECHANICAL.includes(i.typeId)) out.push('gears');
+  return out;
+}
+
+/** The gear-tooth count each maker uses in their escapements (what the Gear Gauge checks against). */
+export const MAKER_TEETH: Record<string, number> = {
+  'Cogsworth & Sons': 24, 'Ironvale Guild': 30, 'Madame Verrine': 18, 'Aetherworks Co.': 36, 'Old Brassmere': 20,
+  'Thistlewick Foundry': 28, 'The Gilded Gear': 32,
+};
+
+export function gearTeeth(i: Item): { counted: number; spec: number } {
+  const spec = MAKER_TEETH[i.maker] ?? 24;
+  if (!i.badChecks.includes('gears')) return { counted: spec, spec };
+  const r = seeded(i.seed + 31);
+  const off = (r() < 0.5 ? -1 : 1) * (1 + Math.floor(r() * 4));
+  return { counted: spec + off, spec };
+}
 
 interface ItemType {
   id: ItemTypeId;
@@ -97,9 +130,15 @@ export function generateItem(reputation: number, opts: { fake?: boolean } = {}):
 
   let badChecks: CheckId[] = [];
   if (isFake) {
-    // Rarer forgeries are better made and give themselves away less.
-    const n = rarity >= 2 ? weighted([[1, 70], [2, 30]]) : weighted([[1, 35], [2, 45], [3, 20]]);
+    // Rarer forgeries are better made and give themselves away less. A master forgery passes every basic
+    // test and only betrays itself to the Tuning Fork (and, for clockwork, the Gear Gauge).
+    const master = rarity >= 2 ? chance(0.25) : chance(0.05);
+    const n = master ? 0 : rarity >= 2 ? weighted([[1, 70], [2, 30]]) : weighted([[1, 35], [2, 45], [3, 20]]);
     badChecks = shuffle<CheckId>(['mark', 'weight', 'craft']).slice(0, n);
+    const mech = MECHANICAL.includes(typeId);
+    if (master || chance(0.75)) badChecks.push('tone');
+    if (mech && (master || chance(0.85))) badChecks.push('gears');
+    if (master && !mech && !badChecks.includes('tone')) badChecks.push('tone');
   }
   const weightRatio = badChecks.includes('weight') ? rand(0.55, 0.75) : rand(0.96, 1.04);
 
@@ -134,7 +173,7 @@ export function forgeItem(typeId: ItemTypeId, rarity: Rarity, name: string, make
     baseValue: Math.round(t.base * RARITY_MULT[rarity] * rand(1.0, 1.15)),
     weight: t.weight,
     seed: randInt(1, 1_000_000_000),
-    known: { mark: true, weight: true, craft: true },
+    known: { mark: true, weight: true, craft: true, tone: true, ...(MECHANICAL.includes(typeId) ? { gears: true } : {}) },
   };
 }
 
@@ -187,7 +226,26 @@ export function hallmark(i: Item): { text: string; blurred: boolean } {
   return r() < 0.5 ? { text: misspell(i.maker, r), blurred: false } : { text: i.maker, blurred: true };
 }
 
-export function checkResult(i: Item, check: CheckId): { ok: boolean; text: string } {
+export function checkResult(i: Item, check: CheckId): { ok: boolean; text: string; short: string } {
+  const r = checkResultLong(i, check);
+  return { ...r, short: shortResult(i, check, r.ok) };
+}
+
+/** A few words for the ledger when there are too many tests to show the full notes. */
+function shortResult(i: Item, check: CheckId, ok: boolean): string {
+  switch (check) {
+    case 'mark': return ok ? 'crisp and correct' : hallmark(i).blurred ? 'blurred, a cast copy' : `misspelt "${hallmark(i).text}"`;
+    case 'weight': return ok ? `${i.weight}g, as expected` : `${i.weight}g, far too light`;
+    case 'craft': return ok ? 'guild sigil, true work' : 'crude casting seams';
+    case 'tone': return ok ? 'rings clear and long' : 'a dull, hollow thunk';
+    case 'gears': {
+      const g = gearTeeth(i);
+      return ok ? `${g.counted} teeth, to spec` : `${g.counted} teeth, should be ${g.spec}`;
+    }
+  }
+}
+
+function checkResultLong(i: Item, check: CheckId): { ok: boolean; text: string } {
   const ok = !i.badChecks.includes(check);
   const t = ITEM_TYPES[i.typeId];
   switch (check) {
@@ -204,6 +262,14 @@ export function checkResult(i: Item, check: CheckId): { ok: boolean; text: strin
     case 'craft':
       if (ok) return { ok, text: t.craftOk + (i.condition < 0.6 ? ' Badly scuffed, though.' : '') };
       return { ok, text: t.craftBad };
+    case 'tone':
+      if (ok) return { ok, text: `Struck with the fork, the ${t.material} rings clear and true for a long breath.` };
+      return { ok, text: 'Struck with the fork, it gives a dull, hollow thunk: base metal under a plated skin.' };
+    case 'gears': {
+      const g = gearTeeth(i);
+      if (ok) return { ok, text: `The escapement wheel has ${g.counted} teeth, exactly ${i.maker}'s pattern.` };
+      return { ok, text: `The escapement wheel has ${g.counted} teeth. ${i.maker} always cut ${g.spec}.` };
+    }
   }
 }
 

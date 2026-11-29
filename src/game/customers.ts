@@ -96,12 +96,12 @@ function makeLook(personality: Personality): Look {
   };
 }
 
-export function generateSeller(reputation: number): Customer {
-  const personality = weighted<Personality>([
+export function generateSeller(reputation: number, force: { personality?: Personality; fake?: boolean } = {}): Customer {
+  const personality = force.personality ?? weighted<Personality>([
     ['honest', 30], ['desperate', 14], ['shrewd', 20], ['conartist', Math.max(8, 24 - reputation / 8)], ['clueless', 14],
   ]);
   const p = PROFILES[personality];
-  const item = generateItem(reputation, { fake: chance(p.fake) });
+  const item = generateItem(reputation, { fake: force.fake ?? chance(p.fake) });
   const gv = genuineValue(item);
   const ask = Math.max(2, Math.round(gv * rand(...p.ask)));
   const minAccept = Math.max(1, Math.min(ask, Math.round(gv * rand(...p.min))));

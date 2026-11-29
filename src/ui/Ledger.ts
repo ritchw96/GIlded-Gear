@@ -42,6 +42,7 @@ export class Ledger extends Phaser.GameObjects.Container {
   private amount = 0;
   private maxAmount = Infinity;
   private gold = 0;
+  private compact = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     super(scene, x, y);
@@ -163,7 +164,7 @@ export class Ledger extends Phaser.GameObjects.Container {
     for (const b of this.buttons) b.setEnabled(false);
   }
 
-  showSeller(c: Customer, gold: number, h: SellerHandlers): void {
+  showSeller(c: Customer, gold: number, h: SellerHandlers, checks: CheckId[] = ['mark', 'weight', 'craft']): void {
     this.reset();
     this.gold = gold;
     const item = c.item;
@@ -171,8 +172,11 @@ export class Ledger extends Phaser.GameObjects.Container {
 
     this.section(140, 'INSPECT');
     this.b(LEDGER_W / 2, 172, TEXT_W, 42, 'Inspect the Item', () => h.onInspect(), undefined, 17);
-    CHECKS.forEach((check, i) => {
-      const t = this.t(L, 198 + i * 52, `${check.label}: not yet checked`, 17, INK_FAINT, {
+    // With the extra tools there are up to five tests, so each gets a one-line note instead of a paragraph.
+    this.compact = checks.length > 3;
+    const step = this.compact ? 160 / checks.length : 52;
+    CHECKS.filter((ch) => checks.includes(ch.id)).forEach((check, i) => {
+      const t = this.t(L, 198 + i * step, `${check.label}: not yet checked`, this.compact ? 16 : 17, INK_FAINT, {
         fontStyle: 'italic', wordWrap: { width: TEXT_W },
       });
       this.checkTexts.set(check.id, t);
@@ -192,11 +196,11 @@ export class Ledger extends Phaser.GameObjects.Container {
     this.setPatience(c.patience);
   }
 
-  showCheckResult(check: CheckId, res: { ok: boolean; text: string }): void {
+  showCheckResult(check: CheckId, res: { ok: boolean; text: string; short: string }): void {
     const t = this.checkTexts.get(check);
     if (!t) return;
     const label = CHECKS.find((x) => x.id === check)!.label;
-    t.setText(`${res.ok ? '✔' : '✘'} ${label}: ${res.text}`);
+    t.setText(`${res.ok ? '✔' : '✘'} ${label}: ${this.compact ? res.short : res.text}`);
     t.setColor(res.ok ? GOOD : BAD);
     t.setFontStyle(res.ok ? '' : '600');
   }
@@ -213,11 +217,13 @@ export class Ledger extends Phaser.GameObjects.Container {
     this.header(item, `You paid: ${item.paid ?? '?'}g`);
 
     this.section(140, 'YOUR NOTES');
-    CHECKS.forEach((check, i) => {
+    const shown = CHECKS.filter((ch) => ['mark', 'weight', 'craft'].includes(ch.id) || item.known[ch.id] !== undefined);
+    const rowH = shown.length > 3 ? 21 : 30;
+    shown.forEach((check, i) => {
       const known = item.known[check.id];
       const s = known === undefined ? '— not checked' : known ? '✔ passed' : '✘ failed';
       const color = known === undefined ? INK_FAINT : known ? GOOD : BAD;
-      this.t(L, 160 + i * 30, `${check.label}:  ${s}`, 18, color);
+      this.t(L, 158 + i * rowH, `${check.label}:  ${s}`, shown.length > 3 ? 16 : 18, color);
     });
     this.t(L, 262, 'Buyers assume it is genuine. Sell a forgery and they may notice.', 17, INK_FAINT, {
       fontStyle: 'italic', wordWrap: { width: TEXT_W },

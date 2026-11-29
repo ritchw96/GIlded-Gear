@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { sfx } from '../audio/sfx';
+import { playMusic } from '../audio/music';
 import { RES } from '../art/canvas';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
 import { MATERIALS, MATERIAL_ORDER, addMaterials, type MaterialBag } from '../game/materials';
@@ -36,6 +38,7 @@ export class RaidScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('raid');
     this.state = (this.registry.get('state') as GameState | undefined) ?? load() ?? newGame();
     this.registry.set('state', this.state);
     this.over = false;
@@ -46,7 +49,10 @@ export class RaidScene extends Phaser.Scene {
     this.bindControls();
 
     world().raid.start(this.state.player.look, {
-      levelUp: (c) => this.showLevelUp(c),
+      levelUp: (c) => {
+        sfx('levelup');
+        this.showLevelUp(c);
+      },
       hp: (cur, max, hurt) => this.drawHp(cur, max, hurt),
       xp: (cur, need, level) => this.drawXp(cur, need, level),
       loot: (bag) => this.drawLoot(bag),
@@ -106,7 +112,10 @@ export class RaidScene extends Phaser.Scene {
     g.fillStyle(cur / max > 0.3 ? 0xd8483a : 0xff7a3a, 1).fillRoundedRect(24, 24, Math.max(6, (300 * cur) / max), 20, 5);
     g.fillStyle(0xffffff, 0.2).fillRoundedRect(26, 26, Math.max(4, (296 * cur) / max), 6, 3);
     this.hpText.setText(`${Math.ceil(cur)} / ${max}`);
-    if (hurt) this.cameras.main.shake(120, 0.004);
+    if (hurt) {
+      sfx('hurt');
+      this.cameras.main.shake(120, 0.004);
+    }
   }
 
   private drawXp(cur: number, need: number, level: number): void {
@@ -134,6 +143,7 @@ export class RaidScene extends Phaser.Scene {
 
   private drawBoss(frac: number): void {
     if (!this.bossBar) {
+      sfx('boss');
       const w = 560;
       this.bossBar = this.add.container(WIDTH / 2, 40);
       const g = this.add.graphics();
@@ -294,6 +304,7 @@ export class RaidScene extends Phaser.Scene {
     this.over = true;
     const raid = world().raid;
     raid.paused = true;
+    sfx(victory ? 'fanfare' : 'defeat');
     const st = raid.stats;
     const fraction = victory ? 1 : 0.5;
     const kept = addMaterials({}, st.loot, fraction);
@@ -333,7 +344,7 @@ export class RaidScene extends Phaser.Scene {
     addMaterials(s.materials, kept);
     s.raids.fought++;
     if (victory) s.raids.won++;
-    startNextDay(s);
+    startNextDay(s, { late: true });
     save(s);
     this.cameras.main.fadeOut(500, 0, 0, 0);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {

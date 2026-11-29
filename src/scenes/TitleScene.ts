@@ -1,4 +1,5 @@
 ﻿import Phaser from 'phaser';
+import { playMusic } from '../audio/music';
 import { RES, drawGear, ensureTexture, glow } from '../art/canvas';
 import { world } from '../world';
 import { load, newGame, save } from '../game/state';
@@ -6,6 +7,7 @@ import { FONT_TITLE, HEIGHT, WIDTH } from '../theme';
 import { Button } from '../ui/Button';
 import { txt } from '../ui/text';
 import { setupCamera } from './camera';
+import { soundToggle } from '../ui/soundToggle';
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -13,6 +15,7 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('title');
     setupCamera(this);
     const saved = load();
     world().setKeeper((saved ?? newGame()).player.look);
@@ -85,7 +88,8 @@ export class TitleScene extends Phaser.Scene {
       }));
     }
 
-    txt(this, WIDTH / 2, HEIGHT - 26, 'Prototype v0.5', 15, '#8a7458').setOrigin(0.5);
+    txt(this, WIDTH / 2, HEIGHT - 26, 'Prototype v0.6', 15, '#8a7458').setOrigin(0.5);
+    soundToggle(this, WIDTH - 30, HEIGHT - 26);
     this.cameras.main.fadeIn(600, 0, 0, 0);
   }
 }

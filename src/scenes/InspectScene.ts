@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { RES } from '../art/canvas';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
-import { ITEM_TYPES, type CheckId, type Item } from '../game/items';
+import { ITEM_TYPES, gearTeeth, type CheckId, type Item } from '../game/items';
+import { sfx } from '../audio/sfx';
 import { GOLD_TEXT, INK, INK_SOFT, RARITY } from '../theme';
 import { Button } from '../ui/Button';
 import { floatText, head, txt } from '../ui/text';
@@ -15,6 +16,8 @@ export interface InspectData {
   /** Runs a check; returns false if the customer has stormed off. */
   onCheck(id: CheckId): boolean;
   onClose(): void;
+  /** The tests available on this item (the Tuning Fork and Gear Gauge are shop upgrades). */
+  checks?: CheckId[];
 }
 
 type Tool = 'rotate' | 'loupe' | 'lamp';
@@ -77,16 +80,21 @@ export class InspectScene extends Phaser.Scene {
 
     // Tool rack
     this.marker = this.add.graphics();
-    const rack: [Tool | 'scale', string, number][] = [['rotate', 'Turn', 190], ['loupe', 'Loupe', 252], ['lamp', 'Aether Lamp', 314], ['scale', 'Weigh', 376]];
-    for (const [id, label, y] of rack) {
+    const checks = this.job.checks ?? ['mark', 'weight', 'craft'];
+    const rack: [Tool | 'scale' | 'fork' | 'gauge', string][] = [['rotate', 'Turn'], ['loupe', 'Loupe'], ['lamp', 'Aether Lamp'], ['scale', 'Weigh']];
+    if (checks.includes('tone')) rack.push(['fork', 'Tuning Fork']);
+    if (checks.includes('gears')) rack.push(['gauge', 'Gear Gauge']);
+    const gap = rack.length > 4 ? 56 : 62;
+    rack.forEach(([id, label], i) => {
+      const y = 190 + i * gap;
       const b = new Button(this, 84, y, {
-        w: 140, h: 48, label, size: 16,
-        onClick: () => (id === 'scale' ? this.weigh() : this.setTool(id)),
+        w: 140, h: rack.length > 4 ? 44 : 48, label, size: 16,
+        onClick: () => (id === 'scale' ? this.weigh() : id === 'fork' ? this.strike() : id === 'gauge' ? this.gauge() : this.setTool(id)),
       });
       this.add.existing(b);
-      if (id !== 'scale') this.tools.set(id, b);
-    }
-    this.add.existing(new Button(this, 84, 470, { w: 140, h: 50, label: 'Done', size: 18, variant: 'green', onClick: () => this.close() }));
+      if (id === 'rotate' || id === 'loupe' || id === 'lamp') this.tools.set(id, b);
+    });
+    this.add.existing(new Button(this, 84, 190 + rack.length * gap + 30, { w: 140, h: 50, label: 'Done', size: 18, variant: 'green', onClick: () => this.close() }));
     txt(this, 84, 156, 'Tools', 16, '#d8c49a', { fontStyle: 'italic' }).setOrigin(0.5);
 
     this.loupeCursor = this.add.graphics().setDepth(50).setVisible(false);
@@ -246,6 +254,100 @@ export class InspectScene extends Phaser.Scene {
           needle.rotation = ang(item.weight);
           readout.setText(`${item.weight}g`);
           this.reveal('weight');
+        },
+      });
+    });
+  }
+
+  /** Tuning Fork: strike the piece and watch (and hear) how long it rings. */
+  private strike(): void {
+    const item = this.job.item;
+    const ok = !item.badChecks.includes('tone');
+    sfx(ok ? 'ring' : 'thunk');
+    this.openPopup((box) => {
+      const w = 460, h = 330;
+      box.add(this.add.image(-w / 2 - PANEL_PAD, -h / 2 - PANEL_PAD, parchmentPanel(this, w, h)).setOrigin(0).setScale(1 / RES));
+      box.add(head(this, 0, -h / 2 + 40, 'Aether Tuning Fork', 20, '#5a3610').setOrigin(0.5));
+      const g = this.add.graphics();
+      const x0 = -190, x1 = 190, cy = -16;
+      g.lineStyle(1, 0x8a6a40, 0.5).lineBetween(x0, cy, x1, cy);
+      box.add(g);
+      const wave = this.add.graphics();
+      box.add(wave);
+      const readout = txt(this, 0, 126, '', 18, ok ? '#2f5e24' : '#9a2a18', { fontStyle: '600' }).setOrigin(0.5);
+      box.add(readout);
+      box.add(txt(this, 0, 96, 'True metal rings long and clear. Plated base metal dies at once.', 15, INK_SOFT, { fontStyle: 'italic' }).setOrigin(0.5));
+      const r = Math.random;
+      const draw = (p: number) => {
+        wave.clear();
+        wave.lineStyle(2.5, ok ? 0x2f6a8a : 0x8a3a1a, 1);
+        wave.beginPath();
+        const end = x0 + (x1 - x0) * p;
+        for (let x = x0; x <= end; x += 2) {
+          const tt = (x - x0) / (x1 - x0);
+          const env = ok ? Math.exp(-tt * 1.6) : Math.exp(-tt * 9);
+          const y = ok ? Math.sin(tt * 90) * 52 * env : (Math.sin(tt * 40) * 0.6 + (r() - 0.5) * 0.8) * 52 * env;
+          if (x === x0) wave.moveTo(x, cy + y);
+          else wave.lineTo(x, cy + y);
+        }
+        wave.strokePath();
+      };
+      this.tweens.addCounter({
+        from: 0, to: 1, duration: 900, onUpdate: (tw) => draw(tw.getValue() ?? 1),
+        onComplete: () => {
+          draw(1);
+          readout.setText(ok ? 'A clear, singing ring.' : 'A dull, hollow thunk!');
+          this.reveal('tone');
+        },
+      });
+    });
+  }
+
+  /** Gear Gauge: count the teeth of the escapement wheel and compare with the maker's pattern. */
+  private gauge(): void {
+    const item = this.job.item;
+    const { counted, spec } = gearTeeth(item);
+    sfx('tick');
+    this.openPopup((box) => {
+      const w = 460, h = 320;
+      box.add(this.add.image(-w / 2 - PANEL_PAD, -h / 2 - PANEL_PAD, parchmentPanel(this, w, h)).setOrigin(0).setScale(1 / RES));
+      box.add(head(this, 0, -h / 2 + 40, 'Gear Gauge', 20, '#5a3610').setOrigin(0.5));
+      const gx = -90, gy = 10, R = 76;
+      const gear = this.add.graphics({ x: gx, y: gy });
+      gear.fillStyle(0xc9a14a, 1);
+      gear.lineStyle(2, 0x6a4a18, 1);
+      gear.beginPath();
+      for (let i = 0; i < counted; i++) {
+        const a0 = (i / counted) * Math.PI * 2, a1 = ((i + 0.5) / counted) * Math.PI * 2;
+        const pts = [[a0, R - 10], [a0 + 0.06, R], [a1 - 0.06, R], [a1, R - 10], [((i + 1) / counted) * Math.PI * 2, R - 10]] as const;
+        pts.forEach(([a, rr], k) => (i === 0 && k === 0 ? gear.moveTo(Math.cos(a) * rr, Math.sin(a) * rr) : gear.lineTo(Math.cos(a) * rr, Math.sin(a) * rr)));
+      }
+      gear.closePath().fillPath().strokePath();
+      gear.fillStyle(0x7a5a22, 1).fillCircle(0, 0, 18);
+      gear.fillStyle(0x3a2a1a, 1).fillCircle(0, 0, 7);
+      box.add(gear);
+      const probe = this.add.graphics({ x: gx, y: gy });
+      probe.lineStyle(3, 0x9a2a18, 1).lineBetween(0, 0, R + 14, 0);
+      box.add(probe);
+      const count = txt(this, 90, -20, '0', 44, INK, { fontStyle: '600' }).setOrigin(0.5);
+      box.add(count);
+      box.add(txt(this, 90, 20, 'teeth counted', 16, INK_SOFT, { fontStyle: 'italic' }).setOrigin(0.5));
+      const verdict = txt(this, 90, 64, '', 16, INK, { align: 'center', wordWrap: { width: 190 } }).setOrigin(0.5, 0);
+      box.add(verdict);
+      this.tweens.addCounter({
+        from: 0, to: counted, duration: 1400,
+        onUpdate: (tw) => {
+          const v = tw.getValue() ?? 0;
+          probe.rotation = (v / counted) * Math.PI * 2;
+          count.setText(String(Math.floor(v)));
+        },
+        onComplete: () => {
+          count.setText(String(counted));
+          const ok = counted === spec;
+          count.setColor(ok ? '#2f5e24' : '#9a2a18');
+          verdict.setText(`${item.maker} cut ${spec} teeth.${ok ? '' : ' This is wrong!'}`);
+          verdict.setColor(ok ? '#2f5e24' : '#9a2a18');
+          this.reveal('gears');
         },
       });
     });

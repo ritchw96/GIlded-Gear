@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { RES } from '../art/canvas';
 import { coinTexture, gaugeTexture, hudTexture } from '../art/uiArt';
 import type { GameState } from '../game/state';
+import { nextInstalment } from '../game/story';
 import { shelfCapacity } from '../game/upgrades';
 import { FONT_TITLE, GOLD_TEXT } from '../theme';
 import { floatText, txt } from './text';
@@ -14,6 +15,7 @@ export class Hud {
   private customerText: Phaser.GameObjects.Text;
   private goldText: Phaser.GameObjects.Text;
   private repText: Phaser.GameObjects.Text;
+  private debtText: Phaser.GameObjects.Text;
   private needle: Phaser.GameObjects.Graphics;
   private shownGold: number | null = null;
   private shownRep: number | null = null;
@@ -44,10 +46,17 @@ export class Hud {
     this.needle.fillStyle(0x3a2a1a, 1);
     this.needle.fillCircle(0, 0, 2.2);
     this.repText = txt(scene, 1218, 28, '', 22, GOLD_TEXT, { fontStyle: '600' }).setOrigin(0, 0.5).setDepth(d + 1);
+    this.debtText = txt(scene, 22, 80, '', 16, '#f0d58a', {
+      fontStyle: 'italic', stroke: '#1a0e06', strokeThickness: 4,
+    }).setOrigin(0, 0.5).setDepth(d + 1);
   }
 
   set(s: GameState, goldDelta = 0): void {
     this.dayText.setText(`Day ${s.day}`);
+    const n = nextInstalment(s);
+    const left = n ? n.day - s.day : 0;
+    this.debtText.setText(n ? `Debt: ${n.amount}g due ${left <= 0 ? 'tonight' : left === 1 ? 'tomorrow night' : `on day ${n.day}`}` : '');
+    this.debtText.setColor(n && left <= 1 ? '#ffb08a' : '#f0d58a');
     this.customerText.setText(`Customer ${s.customerIndex} of ${s.customersPerDay}  ·  Stock ${s.inventory.length}/${shelfCapacity(s)}`);
 
     if (this.shownGold === null) {
