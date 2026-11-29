@@ -478,6 +478,80 @@ export function buildItemModel(item: Item): ItemModel {
       sigilMesh = B.plate(stex, 0.5, 0.5, V(0, -0.15, back ? 0.82 : -0.82), V(0, 0, back ? 1 : -1), true);
       break;
     }
+    case 'musicbox': {
+      const wood = B.mat(0x6a2e12, { roughness: 0.35, metalness: 0.05 });
+      const velvet = B.mat(0x7a1422, { roughness: 0.95 });
+      B.mesh(new THREE.BoxGeometry(1.7, 0.8, 1.1), wood, [0, -0.45, 0]);
+      B.mesh(new THREE.BoxGeometry(1.56, 0.04, 0.96), velvet, [0, -0.04, 0]);
+      // The pinned cylinder and comb, showing over the open top
+      B.mesh(new THREE.CylinderGeometry(0.13, 0.13, 1.1, 24), gold, [0, 0.05, 0.12], [0, 0, Math.PI / 2]);
+      B.mesh(new THREE.BoxGeometry(1.0, 0.05, 0.22), B.metal('steel'), [0, -0.02, 0.36]);
+      // Lid, hinged along the back edge and thrown open
+      const lid = new THREE.Group();
+      lid.add(new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.1, 1.1).translate(0, 0.05, 0.55), wood));
+      lid.add(new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.02, 0.95).translate(0, -0.01, 0.55), velvet));
+      lid.position.set(0, -0.05, -0.55);
+      lid.rotation.x = -1.9;
+      B.group.add(lid);
+      for (const x of [-0.85, 0.85]) for (const z of [-0.55, 0.55]) B.mesh(new THREE.BoxGeometry(0.1, 0.82, 0.1), gold, [x, -0.45, z]);
+      // Wind-up key on the right
+      B.mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.25, 8), gold, [0.97, -0.45, 0], [0, 0, Math.PI / 2]);
+      B.mesh(new THREE.TorusGeometry(0.12, 0.035, 8, 20), gold, [1.15, -0.45, 0], [0, Math.PI / 2, 0]);
+      if (item.rarity >= 2) {
+        B.mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 8), gold, [0, 0.25, -0.15]);
+        B.mesh(new THREE.SphereGeometry(0.09, 16, 12), B.glowMat(2), [0, 0.45, -0.15]);
+        B.coreLight([0, 0.45, -0.15], 1.5);
+      }
+      hallmarkMesh = B.plate(htex, 0.62, 0.22, V(0, -0.62, back ? -0.55 : 0.55), V(0, 0, back ? -1 : 1), false);
+      sigilMesh = B.plate(stex, 0.4, 0.4, V(back ? 0.86 : -0.86, -0.4, 0), V(back ? 1 : -1, 0, 0), true);
+      break;
+    }
+    case 'telescope': {
+      const leather = B.mat(0x4a2a14, { roughness: 0.85 });
+      const along = (r: number, len: number, x: number, mat: THREE.Material) =>
+        B.mesh(new THREE.CylinderGeometry(r, r, len, 40), mat, [x, 0, 0], [0, 0, Math.PI / 2]);
+      along(0.2, 0.8, -0.85, gold);
+      along(0.26, 0.85, -0.15, gold);
+      along(0.265, 0.36, -0.15, leather);
+      along(0.32, 0.8, 0.6, gold);
+      for (const [x, r] of [[-1.25, 0.23], [-0.45, 0.29], [0.2, 0.35], [1.0, 0.36]] as const) {
+        B.mesh(new THREE.TorusGeometry(r, 0.035, 10, 40), gold, [x, 0, 0], [0, Math.PI / 2, 0]);
+      }
+      B.mesh(new THREE.CircleGeometry(0.3, 40), B.glass(0x9fd8ff), [1.005, 0, 0], [0, Math.PI / 2, 0]);
+      B.mesh(new THREE.CircleGeometry(0.12, 24), B.mat(0x1a120a), [-1.26, 0, 0], [0, -Math.PI / 2, 0]);
+      if (item.rarity >= 1) {
+        along(0.06, 0.6, 0.55, gold).position.y = 0.42;
+        for (const x of [0.35, 0.75]) B.mesh(new THREE.BoxGeometry(0.05, 0.1, 0.05), gold, [x, 0.35, 0]);
+      }
+      if (item.rarity >= 2) B.coreLight([0.6, 0, 0.4], 1.2);
+      // Hallmark along the wide draw (flat plate on a gentle curve), sigil on the narrow draw
+      hallmarkMesh = B.plate(htex, 0.5, 0.17, V(0.6, 0, back ? -0.322 : 0.322), V(0, 0, back ? -1 : 1), false);
+      sigilMesh = B.plate(stex, 0.26, 0.26, V(-0.85, 0, back ? 0.202 : -0.202), V(0, 0, back ? 1 : -1), true);
+      B.group.rotation.z = 0.35;
+      break;
+    }
+    case 'pistol': {
+      const steel = B.metal('steel', 0.22);
+      const walnut = B.mat(0x5a2a10, { roughness: 0.55 });
+      B.mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.5, 24), steel, [0.45, 0.28, 0], [0, 0, Math.PI / 2]);
+      B.mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.7, 40), gold, [-0.35, 0.2, 0], [0, 0, Math.PI / 2]);
+      for (const x of [-0.7, 0]) B.mesh(new THREE.TorusGeometry(0.29, 0.03, 8, 32), gold, [x, 0.2, 0], [0, Math.PI / 2, 0]);
+      // The grip rakes back and down from the frame.
+      const grip = B.mesh(new THREE.BoxGeometry(0.34, 0.95, 0.26), walnut, [-0.78, -0.38, 0]);
+      grip.rotation.z = -0.45;
+      B.mesh(new THREE.BoxGeometry(0.08, 0.3, 0.08), steel, [-0.78, 0.55, 0], [0, 0, 0.6]);
+      B.mesh(new THREE.TorusGeometry(0.17, 0.03, 8, 20, Math.PI), gold, [-0.35, -0.15, 0], [0, 0, Math.PI]);
+      B.mesh(new THREE.BoxGeometry(0.04, 0.18, 0.04), steel, [-0.38, -0.12, 0], [0, 0, 0.3]);
+      if (item.rarity >= 1) {
+        const vial = B.mesh(new THREE.CapsuleGeometry(0.08, 0.25, 6, 12), B.glowMat(1.8), [-0.35, 0.56, 0], [0, 0, Math.PI / 2]);
+        vial.userData.part = 'vial';
+        B.coreLight([-0.35, 0.6, 0], 1.6);
+      }
+      // Hallmark on the side of the boiler; sigil on the grip
+      hallmarkMesh = B.plate(htex, 0.5, 0.17, V(-0.35, 0.2, back ? -0.292 : 0.292), V(0, 0, back ? -1 : 1), false);
+      sigilMesh = B.plate(stex, 0.2, 0.2, V(-0.8, -0.42, back ? 0.135 : -0.135), V(0, 0, back ? 1 : -1), true);
+      break;
+    }
   }
 
   if (item.rarity >= 2 && !B.shoddy) B.coreLight([0, 0, 1.2], item.rarity === 3 ? 2 : 1);

@@ -6,6 +6,7 @@ import { CHECKS, catalogRange, conditionLabel, estimateValue, type CheckId, type
 import { clamp, niceStep } from '../game/rng';
 import { INK, INK_FAINT, INK_SOFT, RARITY } from '../theme';
 import { Button } from './Button';
+import { askNumber } from './numberEntry';
 import { fitWidth, head, txt } from './text';
 
 export const LEDGER_W = 384;
@@ -17,6 +18,19 @@ export interface SellerHandlers {
   onInspect(): void;
   onOffer(amount: number): void;
   onPayAsk(): void;
+  onDecline(): void;
+  /** Summons a constable: right about forgers, fences and wanted thieves; costly if they're honest. */
+  onCallWatch?(): void;
+}
+
+export interface BrowserHandlers {
+  onKeepEye(): void;
+  onCallWatch(): void;
+  onIgnore(): void;
+}
+
+export interface RequestHandlers {
+  onAccept(): void;
   onDecline(): void;
 }
 
@@ -112,10 +126,10 @@ export class Ledger extends Phaser.GameObjects.Container {
     }
   }
 
-  private header(item: Item, extraLine: string): void {
+  private header(item: Item, extraLine: string, extraColor = INK_SOFT): void {
     fitWidth(this.h(L, 30, item.name, 21, RARITY[item.rarity].ink), TEXT_W);
     this.t(L, 60, `${RARITY[item.rarity].name}  ·  ${conditionLabel(item.condition)} condition (${Math.round(item.condition * 100)}%)`, 17, INK_SOFT, { fontStyle: 'italic' });
-    fitWidth(this.t(L, 83, extraLine, 18, INK_SOFT), TEXT_W);
+    fitWidth(this.t(L, 83, extraLine, 18, extraColor, extraColor === INK_SOFT ? {} : { fontStyle: '600' }), TEXT_W);
     const [lo, hi] = catalogRange(item);
     this.t(L, 106, `Price guide (mint):  ${lo}–${hi}g`, 18, INK, { fontStyle: '600' });
   }
@@ -126,6 +140,10 @@ export class Ledger extends Phaser.GameObjects.Container {
     this.b(L + 26, y, 54, 42, `−${big}`, () => this.adjust(-big), undefined, 15);
     this.b(L + 84, y, 52, 42, `−${small}`, () => this.adjust(-small), undefined, 15);
     this.amountText = this.t(LEDGER_W / 2, y, '', 29, INK, { fontStyle: '600' }).setOrigin(0.5);
+    // Tap the amount to type an exact figure (much quicker than − and + on a phone).
+    this.amountText.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-10, -12, 90, 56), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+    this.amountText.on('pointerup', () => askNumber(this.amount, this.maxAmount, (v) => this.setAmount(v)));
+    this.t(LEDGER_W / 2, y + 24, 'tap to type', 12, INK_FAINT, { fontStyle: 'italic' }).setOrigin(0.5, 0);
     this.b(LEDGER_W - L - 84, y, 52, 42, `+${small}`, () => this.adjust(small), undefined, 15);
     this.b(LEDGER_W - L - 26, y, 54, 42, `+${big}`, () => this.adjust(big), undefined, 15);
   }
@@ -164,11 +182,11 @@ export class Ledger extends Phaser.GameObjects.Container {
     for (const b of this.buttons) b.setEnabled(false);
   }
 
-  showSeller(c: Customer, gold: number, h: SellerHandlers, checks: CheckId[] = ['mark', 'weight', 'craft']): void {
+  showSeller(c: Customer, gold: number, h: SellerHandlers, checks: CheckId[] = ['mark', 'weight', 'craft'], notice?: string): void {
     this.reset();
     this.gold = gold;
     const item = c.item;
-    this.header(item, `Claimed maker: ${item.maker}`);
+    this.header(item, notice ?? `Claimed maker: ${item.maker}`, notice ? BAD : INK_SOFT);
 
     this.section(140, 'INSPECT');
     this.b(LEDGER_W / 2, 172, TEXT_W, 42, 'Inspect the Item', () => h.onInspect(), undefined, 17);
@@ -188,7 +206,12 @@ export class Ledger extends Phaser.GameObjects.Container {
     this.amountRow(470, estimateValue(item));
     this.b(L + 76, 530, 152, 46, 'Make Offer', () => h.onOffer(this.amount), 'green', 17);
     this.payAskBtn = this.b(LEDGER_W - L - 76, 530, 152, 46, 'Pay Asking', () => h.onPayAsk(), undefined, 17);
-    this.b(LEDGER_W / 2, 588, TEXT_W, 40, 'Send Them Away', () => h.onDecline(), 'red', 15);
+    if (h.onCallWatch) {
+      this.b(L + 76, 588, 152, 40, 'Send Away', () => h.onDecline(), undefined, 15);
+      this.b(LEDGER_W - L - 76, 588, 152, 40, 'Call the Watch', () => h.onCallWatch!(), 'red', 14);
+    } else {
+      this.b(LEDGER_W / 2, 588, TEXT_W, 40, 'Send Them Away', () => h.onDecline(), 'red', 15);
+    }
 
     this.maxAmount = Math.max(1, gold);
     this.setAsk(c.ask);
@@ -242,6 +265,38 @@ export class Ledger extends Phaser.GameObjects.Container {
     this.maxAmount = 99999;
     this.setAmount(Math.round(est * 1.35));
     this.setPatience(c.patience);
+  }
+
+  /** A customer drifting along the shelves: browser or pickpocket? */
+  showBrowser(c: Customer, h: BrowserHandlers, growl: boolean): void {
+    this.reset();
+    this.h(LEDGER_W / 2, 52, 'A Lingering Customer', 24, '#5a3610').setOrigin(0.5);
+    this.section(84, 'WHAT DO YOU DO?');
+    this.t(L, 108, `${c.name} drifts along your shelves without a word, picking things up and putting them down.`, 18, INK_SOFT, {
+      fontStyle: 'italic', wordWrap: { width: TEXT_W },
+    });
+    this.t(L, 200, growl
+      ? 'Your Brass Watchdog is growling at them.'
+      : 'Pickpockets love a crowded shelf. Watch for hoods, shifty eyes and fidgeting hands.', 17, growl ? BAD : INK_FAINT, {
+      fontStyle: growl ? '600' : 'italic', wordWrap: { width: TEXT_W },
+    });
+    this.b(LEDGER_W / 2, 330, TEXT_W, 50, 'Keep an Eye on Them', () => h.onKeepEye(), 'green', 17);
+    this.t(LEDGER_W / 2, 362, 'Safe: a thief leaves empty-handed.', 14, INK_FAINT, { fontStyle: 'italic' }).setOrigin(0.5, 0);
+    this.b(LEDGER_W / 2, 420, TEXT_W, 50, 'Call the Watch', () => h.onCallWatch(), 'red', 17);
+    this.t(LEDGER_W / 2, 452, 'A reward if they are a thief; a scandal if not.', 14, INK_FAINT, { fontStyle: 'italic' }).setOrigin(0.5, 0);
+    this.b(LEDGER_W / 2, 510, TEXT_W, 50, 'Let Them Browse', () => h.onIgnore(), undefined, 17);
+    this.t(LEDGER_W / 2, 542, 'A thief may pocket something on the way out.', 14, INK_FAINT, { fontStyle: 'italic' }).setOrigin(0.5, 0);
+  }
+
+  /** A regular asks the shop to find a particular piece. */
+  showRequest(title: string, lines: string[], h: RequestHandlers): void {
+    this.reset();
+    this.h(LEDGER_W / 2, 52, 'A Commission', 26, '#5a3610').setOrigin(0.5);
+    this.section(84, 'A REGULAR ASKS');
+    fitWidth(this.h(L, 110, title, 20, INK), TEXT_W);
+    this.t(L, 146, lines.join('\n\n'), 18, INK_SOFT, { wordWrap: { width: TEXT_W }, lineSpacing: 2 });
+    this.b(LEDGER_W / 2, 470, TEXT_W, 50, 'Accept the Commission', () => h.onAccept(), 'green', 17);
+    this.b(LEDGER_W / 2, 540, TEXT_W, 46, 'Politely Decline', () => h.onDecline(), undefined, 16);
   }
 
   setCounter(v: number): void {

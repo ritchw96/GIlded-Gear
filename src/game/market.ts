@@ -36,7 +36,7 @@ export interface Bidder {
 const NAMES = ['Lady Ottoline Brasswick', 'Baron Sprocketty', 'Professor Quillon', 'Madame Fenwhistle', 'Sir Alastair Coggeshall',
   'Countess Vell', 'Dr. Ignatz Ember', 'Old Mother Thimble', 'The Duke of Smokestack', 'Archivist Pellwyn', 'Captain Rook Valance'];
 const TITLES = ['collector of curios', 'aether magnate', 'museum curator', 'clockwork enthusiast', 'airship captain', 'guild treasurer'];
-const FANCIES = ['watch', 'compass', 'lantern', 'bird', 'dagger', 'goggles', 'flask'];
+const FANCIES = ['watch', 'compass', 'lantern', 'bird', 'dagger', 'goggles', 'flask', 'musicbox', 'telescope', 'pistol'];
 
 export function makeBidders(n: number): Bidder[] {
   return shuffle(NAMES).slice(0, n).map((name) => ({

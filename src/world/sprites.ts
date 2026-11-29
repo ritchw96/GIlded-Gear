@@ -86,6 +86,43 @@ export function itemIcon(item: Item): HTMLCanvasElement {
       S.dot(8.5, 12, 0xffffff);
       S.dot(8.5, 13, 0xeefaff);
       break;
+    case 'musicbox': {
+      const wood = S.material(ramp(0x7a3c1c));
+      const velvet = S.material(ramp(0x8a1e2a));
+      S.poly([[5, 4], [19, 4], [20, 11], [4, 11]], wood, { bias: 0.2 });
+      S.poly([[6, 5.5], [18, 5.5], [18.8, 10], [5.2, 10]], velvet, { bias: -0.1 });
+      S.poly([[3, 12], [21, 12], [21, 20], [3, 20]], wood);
+      S.capsule(3.5, 12, 0.7, 20.5, 12, 0.7, gold);
+      S.capsule(3.5, 19.5, 0.7, 20.5, 19.5, 0.7, gold);
+      S.capsule(8, 10.8, 1, 16, 10.8, 1, gold, { bias: 0.2 });
+      S.dot(12, 16, dark);
+      S.dot(12, 17, dark);
+      S.capsule(21, 16, 0.6, 23, 16, 0.6, gold);
+      S.dot(23, 15, 0xf0c050);
+      if (item.rarity >= 2) S.ellipse(12, 7.5, 1.4, 1.4, glow);
+      break;
+    }
+    case 'telescope':
+      S.capsule(3, 20, 2.6, 9, 14.5, 2.4, gold);
+      S.capsule(9, 14.5, 2, 15, 9.5, 2, leather);
+      S.capsule(10, 13.6, 2.1, 11, 12.8, 2.1, gold);
+      S.capsule(15, 9.5, 1.6, 20.5, 4.5, 1.6, gold);
+      S.ellipse(21, 4, 1.8, 1.8, glass);
+      S.dot(20.5, 3.5, 0xffffff);
+      S.ellipse(2.5, 20.5, 1.2, 1.2, S.material(ramp(0x3a2a1a)));
+      if (item.rarity >= 2) S.dot(12.5, 11.5, mixc(glowCol, 0xffffff, 0.3));
+      break;
+    case 'pistol': {
+      const walnut = S.material(ramp(0x6a3a18));
+      S.capsule(9, 13, 2, 5, 21, 2.2, walnut);
+      S.capsule(8, 9, 1.3, 22, 9, 1.3, steel, { bias: 0.15 });
+      S.ellipse(10, 10.5, 3.6, 3.2, gold);
+      S.ellipse(12, 15.5, 1.6, 1.6, gold, { noEdge: true });
+      S.capsule(7.5, 7, 0.7, 6, 5, 0.7, steel);
+      S.ellipse(12, 6.5, 1.4, 1.6, glow);
+      S.dot(22, 9, dark);
+      break;
+    }
   }
   // Scuffs and tarnish on worn pieces
   if (item.condition < 0.8) {

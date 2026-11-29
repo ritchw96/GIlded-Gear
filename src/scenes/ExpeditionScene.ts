@@ -60,11 +60,18 @@ export class ExpeditionScene extends Phaser.Scene {
     super('Expedition');
   }
 
+  private tier = 0;
+
+  init(data: { tier?: number }): void {
+    this.tier = data?.tier ?? 0;
+  }
+
   create(): void {
     playMusic('delve');
     this.state = (this.registry.get('state') as GameState | undefined) ?? load() ?? newGame();
     this.registry.set('state', this.state);
     this.run = newRun(this.state);
+    this.run.tier = this.tier;
     this.panel = this.modal = this.foe = this.foeBar = this.lock = undefined;
     this.floaters = [];
     this.busy = this.over = false;
@@ -272,7 +279,7 @@ export class ExpeditionScene extends Phaser.Scene {
       this.cameras.main.fadeOut(250, 0, 0, 0);
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
         if (room.kind !== 'stairs') this.run.room++;
-        const relic = room.kind === 'relic' ? lootItem(this.run.depth, this.run.blessed ? 2 : 1) : undefined;
+        const relic = room.kind === 'relic' ? lootItem(this.run.depth + this.run.tier, this.run.blessed ? 2 : 1) : undefined;
         this.enterRoom(room, relic);
         this.cameras.main.fadeIn(300, 0, 0, 0);
       });
@@ -443,9 +450,9 @@ export class ExpeditionScene extends Phaser.Scene {
     const r = this.run;
     world().delve.openChest();
     sfx('chest');
-    const item = lootItem(r.depth, r.blessed ? 1 : 0, smashed);
+    const item = lootItem(r.depth + r.tier, r.blessed ? 1 : 0, smashed);
     r.blessed = false;
-    const gold = randInt(5, 15) * (r.depth + 1);
+    const gold = randInt(5, 15) * (r.depth + r.tier + 1);
     r.gold += gold;
     this.refreshHud();
     this.floatAt('prop', `+${gold}g`, '#ffd890');
@@ -575,7 +582,7 @@ export class ExpeditionScene extends Phaser.Scene {
 
   private startCombat(room: Room): void {
     const r = this.run;
-    const foe = makeFoe(room.monster ?? 'cogling', r.depth);
+    const foe = makeFoe(room.monster ?? 'cogling', r.depth + r.tier);
     this.foe = foe;
     const bar = this.add.container(0, 0).setDepth(15);
     const bg = this.add.graphics();
@@ -704,20 +711,20 @@ export class ExpeditionScene extends Phaser.Scene {
     world().delve.monsterDie(() => {
       this.busy = false;
       this.clearFloaters();
-      const bag = foeDrops(f, r.depth);
+      const bag = foeDrops(f, r.depth + r.tier);
       addBag(r.mats, bag);
-      const gold = randInt(3, 10) * (r.depth + 1) * (f.elite ? 2 : 1) + (warden ? 150 : 0);
+      const gold = randInt(3, 10) * (r.depth + r.tier + 1) * (f.elite ? 2 : 1) + (warden ? 150 : 0);
       r.gold += gold;
       this.refreshHud();
       this.floatAt('prop', `+${gold}g`, '#ffd890');
       if (warden) {
-        const relic = lootItem(r.depth, 2, false, 3);
+        const relic = lootItem(r.depth + r.tier, 2, false, 3);
         this.showPanel('The Warden Falls', `${WARDEN} grinds to a halt. In its furnace you find ${bagText(bag)}, ${gold}g, and a legendary ${relic.name}.`, [
           { label: 'Claim It', variant: 'green', onClick: () => this.addRelic(relic, () => this.finish('victory')) },
         ]);
         return;
       }
-      const drop = f.elite && chance(0.6) ? lootItem(r.depth, 1) : undefined;
+      const drop = f.elite && chance(0.6) ? lootItem(r.depth + r.tier, 1) : undefined;
       this.showPanel('Victory', `The ${f.name.toLowerCase()} is beaten. You salvage ${bagText(bag)} and ${gold}g${drop ? `, and it was guarding a ${drop.name}!` : '.'}`, [
         drop
           ? { label: 'Take It', variant: 'green', onClick: () => this.addRelic(drop, () => this.onward()) }

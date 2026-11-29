@@ -26,6 +26,7 @@ export const RECIPES: Recipe[] = [
   { id: 'bird', name: 'Clockwork Songbird', typeId: 'bird', rarity: 2, blurb: 'A singing automaton, its voice-box tuned with a sliver of aether.', cost: { gold: 110, mats: { cogs: 8, aether: 2 } } },
   { id: 'lantern', name: 'Aether Lantern', typeId: 'lantern', rarity: 2, blurb: 'A rust-core housing that keeps an aether shard burning for a century.', cost: { gold: 110, mats: { aether: 4, core: 2 } } },
   { id: 'dagger', name: 'Fang-Etched Glyphblade', typeId: 'dagger', rarity: 2, blurb: 'Runes etched with gremlin fangs, quenched in a rust core.', cost: { gold: 110, mats: { fang: 4, core: 3 } } },
+  { id: 'musicbox', name: 'Furnace-Song Music Box', typeId: 'musicbox', rarity: 2, blurb: 'A cylinder pinned with gremlin fangs plays a tune that hums with aether.', cost: { gold: 110, mats: { fang: 4, aether: 2, cogs: 4 } } },
   { id: 'watch', name: 'Starforged Chronometer', typeId: 'watch', rarity: 3, blurb: 'A movement driven by a fragment of the Behemoth\'s furnace-heart.', cost: { gold: 260, mats: { heart: 1, cogs: 10, aether: 2 } } },
   { id: 'flask', name: 'Philter of the Behemoth', typeId: 'flask', rarity: 3, blurb: 'Distilled furnace-fire. Collectors will pay anything.', cost: { gold: 260, mats: { heart: 1, aether: 3, core: 3 } } },
 ];

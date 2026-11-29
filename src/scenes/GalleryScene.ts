@@ -30,10 +30,11 @@ export class GalleryScene extends Phaser.Scene {
         item.condition = row === 0 ? 0.5 : 1;
         item.isFake = false;
         item.badChecks = row === 1 && col % 2 === 0 ? ['craft'] : [];
-        const v = createItemView(this, item, 0.8);
-        v.setPosition(100 + col * 180, 100 + row * 158);
+        const step = 1200 / types.length;
+        const v = createItemView(this, item, Math.min(0.8, step / 170));
+        v.setPosition(40 + step / 2 + col * step, 100 + row * 158);
         const label = `${RARITY[item.rarity].name}${row === 0 ? ', battered' : ''}${item.badChecks.length ? ', shoddy fake' : ''}`;
-        txt(this, v.x, v.y + 62, label, 13, '#e8d8b0').setOrigin(0.5);
+        txt(this, v.x, v.y + 62, label, 11, '#e8d8b0', { align: 'center', wordWrap: { width: 1200 / types.length - 6 } }).setOrigin(0.5, 0);
       }
     });
   }

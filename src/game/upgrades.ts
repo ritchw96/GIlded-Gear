@@ -3,7 +3,7 @@ import { renownBonus, upgradeUnlocked } from './progression';
 import type { GameState } from './state';
 
 /** Permanent improvements to the shop itself, bought with gold from the day summary. */
-export type ShopUpgradeId = 'cases' | 'lamps' | 'sign' | 'window' | 'tea' | 'apprentice' | 'fork' | 'gauge';
+export type ShopUpgradeId = 'cases' | 'lamps' | 'sign' | 'window' | 'tea' | 'apprentice' | 'watchdog' | 'fork' | 'gauge';
 
 export interface ShopUpgradeDef {
   id: ShopUpgradeId;
@@ -39,6 +39,10 @@ export const SHOP_UPGRADES: ShopUpgradeDef[] = [
   {
     id: 'apprentice', name: 'Apprentice Appraiser', max: 1, blurb: 'Checks every hallmark while you talk.',
     effect: () => 'Hallmarks are read for free', cost: () => 650,
+  },
+  {
+    id: 'watchdog', name: 'Brass Watchdog', max: 1, blurb: 'Growls at anyone with light fingers.',
+    effect: () => 'Warns you when a browser is a pickpocket', cost: () => 380,
   },
   {
     id: 'fork', name: 'Aether Tuning Fork', max: 1, blurb: 'Fakes ring hollow when struck.',

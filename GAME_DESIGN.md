@@ -100,6 +100,16 @@ Working title. Living document: update as decisions change.
    - **Item models**: hallmarks and sigils sit properly on every piece (curved bands on the songbird plinth and lantern base, the watch caseback, below the goggles' strap, a plaque on the flask's glass, the dagger's ricasso), text is always upright, and the loupe/lamp focus now centres on the spot instead of just turning towards it.
    - **Android CI**: dropped the failing setup-android step (the runners ship with the SDK) and moved to the current action versions.
 
+11. ✅ Shop life, the City Watch and polish (v0.9):
+   - **New stock**: clockwork music boxes, brass telescopes and pocket steam pistols (painted art, pixel icons and 3D models), plus a Workshop recipe for a music box. The Gear Gauge also reads music boxes and pistols.
+   - **The City Watch** (`src/game/watch.ts`): *Call the Watch* sits beside *Send Away* for every seller. Forgers, fences of stolen goods and wanted thieves pay a reward and raise your **Watch standing** (0-100); accusing an honest customer costs reputation and standing. At 25 the ledger flags items on Watch notices as stolen.
+   - **Shop events**: lingerers who may be pickpockets (keep an eye on them, call the Watch, or let them browse and maybe lose stock; the new Brass Watchdog improvement growls at thieves), stolen goods that a constable may trace and confiscate the next morning (selling them on is traced too), and **commissions** from regulars who pay ~170-190% for a particular piece by a deadline.
+   - **The Wanted board** (Notice Board scene, from closing time): opens at Watch standing 50 and shop level 6. Three master thieves with portraits, plain-language descriptions and bounties; they walk in disguised as sellers, and calling the Watch on one claims the bounty. A richer wave follows once all three are caught.
+   - **Danger tiers** for raids and delves, picked at closing time: Ordinary, Perilous (shop level 6) and Deadly (level 8), with tougher foes and richer hauls.
+   - **Moving saves**: Settings → Export gives a save code (copy or download); Import takes a code or file on another device.
+   - **Phones**: bigger tap targets for every button on touch screens, tap the price to type an exact amount, fullscreen on Android, and "a/an" fixes in dialogue.
+   - **Store prep**: `docs/store/listing.md`, screenshots and a feature graphic (`npm run screenshots`), and a privacy policy page (`public/privacy.html`).
+
 ## Open Questions
 - Monetisation (premium vs. free).
 - After the Charter: a rival shop, seasonal events, or a score for endless play.

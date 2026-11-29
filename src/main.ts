@@ -19,6 +19,7 @@ import { LetterScene } from './scenes/LetterScene';
 import { CoachScene } from './scenes/CoachScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { CharterScene } from './scenes/CharterScene';
+import { NoticeScene } from './scenes/NoticeScene';
 import { HEIGHT, WIDTH, ZOOM } from './theme';
 import { setWorld } from './world';
 import { initAudio } from './audio/engine';
@@ -54,7 +55,7 @@ loadFonts().then(() => {
       fullscreenTarget: document.documentElement,
     },
     input: { activePointers: 2 },
-    scene: [BootScene, TitleScene, CreatorScene, ShopScene, InspectScene, SummaryScene, WorkshopScene, UpgradesScene, LetterScene, GalleryScene, CoachScene, SettingsScene, CharterScene],
+    scene: [BootScene, TitleScene, CreatorScene, ShopScene, InspectScene, SummaryScene, WorkshopScene, UpgradesScene, LetterScene, GalleryScene, CoachScene, SettingsScene, CharterScene, NoticeScene],
   });
 
   const sync = () => world.setRect(game.canvas.getBoundingClientRect());

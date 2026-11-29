@@ -12,8 +12,8 @@ import { floatText, head, txt } from '../ui/text';
 import { setupCamera } from './camera';
 
 const PX = 90, PY = 84, PW = 1100, PH = 580;
-const ROW_Y = PY + 118;
-const ROW_H = 56;
+const ROW_Y = PY + 112;
+const ROW_H = 51;
 
 /** Shop & business upgrades: shelves, lighting, signage, staff. */
 export class UpgradesScene extends Phaser.Scene {
@@ -80,14 +80,14 @@ export class UpgradesScene extends Phaser.Scene {
       const open = upgradeUnlocked(s, u.id);
       const ok = open && !maxed && s.gold >= u.cost(lv + 1);
       const btn = new Button(this, PX + PW - 120, y, {
-        w: 150, h: 40, label: !open ? `Shop Lv ${UPGRADE_LEVEL[u.id]}` : maxed ? 'Done' : lv ? 'Improve' : 'Buy', size: open ? 17 : 15, variant: ok ? 'green' : undefined,
+        w: 150, h: 38, label: !open ? `Shop Lv ${UPGRADE_LEVEL[u.id]}` : maxed ? 'Done' : lv ? 'Improve' : 'Buy', size: open ? 17 : 15, variant: ok ? 'green' : undefined,
         onClick: () => this.buy(i),
       });
       btn.setEnabled(ok);
       b.add(btn);
       if (i < SHOP_UPGRADES.length - 1) {
         const l = this.add.graphics();
-        l.lineStyle(1, 0x8a6a40, 0.2).lineBetween(PX + 40, y + 28, PX + PW - 40, y + 28);
+        l.lineStyle(1, 0x8a6a40, 0.2).lineBetween(PX + 40, y + 26, PX + PW - 40, y + 26);
         b.add(l);
       }
     });

@@ -7,6 +7,7 @@ import { setSettings, settings } from '../game/settings';
 import { clearSave, load, save, type GameState } from '../game/state';
 import { HEIGHT, INK, INK_FAINT, INK_SOFT, WIDTH } from '../theme';
 import { Button } from '../ui/Button';
+import { showExport, showImport } from '../ui/saveTransfer';
 import { head, txt } from '../ui/text';
 import { setupCamera } from './camera';
 
@@ -15,7 +16,7 @@ export interface SettingsData {
   from: string;
 }
 
-const W = 640, H = 560;
+const W = 640, H = 620;
 
 /** Volume, screen shake, fullscreen, replaying the tutorial and erasing the save. Opens over any scene. */
 export class SettingsScene extends Phaser.Scene {
@@ -101,6 +102,18 @@ export class SettingsScene extends Phaser.Scene {
     }
 
     const s = (this.registry.get('state') as GameState | undefined) ?? load();
+
+    // Moving the game to another device (phone, browser, desktop).
+    const atX = row('Move your save', 'Copy it to another device, or bring one here');
+    if (s) b.add(new Button(this, rx - 190, atX, { w: 110, h: 40, size: 15, label: 'Export', onClick: () => showExport(s) }));
+    b.add(new Button(this, rx - 60, atX, {
+      w: 120, h: 40, size: 15, label: 'Import', onClick: () => showImport((loaded) => {
+        save(loaded);
+        this.registry.set('state', loaded);
+        this.scene.stop(this.from);
+        this.scene.start('Title');
+      }),
+    }));
     if (!s) return;
     const at = row('Replay the tutorial', s.tutorialDone ? 'Runs when the next day opens' : 'Queued for when the next day opens');
     const replay = new Button(this, rx - 70, at, {

@@ -4,10 +4,10 @@ import { playMusic } from '../audio/music';
 import { RES } from '../art/canvas';
 import { createItemView } from '../art/itemArt';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
-import { generateBuyer, generateSeller, type Customer } from '../game/customers';
-import { TIPS, say } from '../game/dialogue';
+import { generateBuyer, generateLingerer, generateSeller, type Customer } from '../game/customers';
+import { TIPS, aOrAn, say } from '../game/dialogue';
 import { buyerRespond, sellerRespond, type HaggleResult } from '../game/haggle';
-import { CHECKS, checkResult, checksFor, estimateValue, isSuspect, type CheckId, type Item } from '../game/items';
+import { CHECKS, checkResult, checksFor, estimateValue, generateItem, isSuspect, ITEM_TYPES, type CheckId, type Item } from '../game/items';
 import { chance, pick } from '../game/rng';
 import { changeRep, LATE_START_PENALTY, load, newGame, save, type GameState } from '../game/state';
 import { INK, INK_FAINT, INK_SOFT, RARITY } from '../theme';
@@ -21,6 +21,8 @@ import { setupCamera } from './camera';
 import { recordSale } from '../game/charter';
 import { FEATURE_LEVEL, gainXp, XP } from '../game/progression';
 import { COLLECTOR, LENDER, nextInstalment, VANE_LOOK, vaneLines, type StoryEvent } from '../game/story';
+import { applyWatch, atLarge, callWatch, canOfferRequest, CONSTABLE, CONSTABLE_LOOK, makeRequest, matchingItem, noticesOn, pickpocket, thiefChance, type Request } from '../game/watch';
+import type { Look } from '../game/customers';
 import type { CoachNote, CoachScene } from './CoachScene';
 import { Button } from '../ui/Button';
 import type { InspectData } from './InspectScene';
@@ -40,6 +42,8 @@ export class ShopScene extends Phaser.Scene {
   private tooltip?: Phaser.GameObjects.Container;
   private busy = false;
   private tutorial = false;
+  /** A commission being offered by the regular at the counter. */
+  private offer?: Request;
 
   constructor() {
     super('Shop');
@@ -100,7 +104,25 @@ export class ShopScene extends Phaser.Scene {
     else if (this.scene.isActive('Coach')) this.scene.stop('Coach');
 
     this.cameras.main.fadeIn(500, 0, 0, 0);
-    this.time.delayedCall(700, () => (ev ? this.vaneVisit(ev) : this.nextCustomer()));
+    this.time.delayedCall(700, () => this.morning(ev));
+  }
+
+  /** Morning callers before the first customer: Mr. Vane after an instalment, then any constable visits. */
+  private morning(ev?: StoryEvent): void {
+    if (ev) {
+      this.state.story.event = undefined;
+      this.visit(COLLECTOR, VANE_LOOK, vaneLines(this.state, ev), ev.kind === 'paid' ? 'Good day, sir' : 'I understand', () => this.morning());
+      return;
+    }
+    const v = this.state.visits.shift();
+    if (v) {
+      save(this.state);
+      this.hud.set(this.state);
+      world().setStock(this.state.inventory);
+      this.visit(CONSTABLE, CONSTABLE_LOOK, v.text, 'Understood', () => this.morning());
+      return;
+    }
+    this.nextCustomer();
   }
 
   // ----- tutorial -----
@@ -165,32 +187,30 @@ export class ShopScene extends Phaser.Scene {
     }
   }
 
-  /** Mr. Vane calls in the morning after an instalment fell due, then leaves. */
-  private vaneVisit(ev: StoryEvent): void {
+  /** Someone calls with something to say (Mr. Vane, a constable), then leaves. */
+  private visit(name: string, look: Look, lines: string[], doneLabel: string, after: () => void): void {
     this.busy = true;
-    this.ledger.idle(`${COLLECTOR} of ${LENDER} has called about the debt.`);
+    this.ledger.idle(name === COLLECTOR ? `${COLLECTOR} of ${LENDER} has called about the debt.` : `${name} of the City Watch has called.`);
     sfx('bell');
-    world().spawnCustomer(VANE_LOOK, () => {
+    world().spawnCustomer(look, () => {
       if (!this.scene.isActive()) return;
-      const lines = vaneLines(this.state, ev);
       let i = 0;
       const btn = new Button(this, 1150, 668, { w: 200, h: 46, size: 16, label: 'Continue', onClick: () => step() });
       this.add.existing(btn);
       const step = () => {
         if (i < lines.length) {
-          this.dialog.say(COLLECTOR, lines[i++]);
-          if (i === lines.length) btn.setLabel(ev.kind === 'paid' ? 'Good day, sir' : 'I understand');
+          this.dialog.say(name, lines[i++]);
+          if (i === lines.length) btn.setLabel(doneLabel);
           return;
         }
         btn.destroy();
         this.dialog.hide();
-        this.state.story.event = undefined;
         save(this.state);
         world().customerLeave(() => {
           if (!this.scene.isActive()) return;
           this.busy = false;
           this.ledger.idle(pick(TIPS));
-          this.time.delayedCall(400, () => this.nextCustomer());
+          this.time.delayedCall(400, after);
         });
       };
       step();
@@ -224,7 +244,7 @@ export class ShopScene extends Phaser.Scene {
 
     const full = s.inventory.length >= shelfCapacity(s);
     const wantsBuy = s.inventory.length > 0 && (full || chance(0.38 + s.reputation / 400 + buyerChanceBonus(s)));
-    const c = (this.tutorial ? this.tutorialCustomer(s.customerIndex) : undefined)
+    const c = (this.tutorial ? this.tutorialCustomer(s.customerIndex) : this.specialCustomer())
       ?? (wantsBuy ? generateBuyer(s.reputation, pick(s.inventory), buyerBonus(s)) : generateSeller(s.reputation));
     const tea = extraPatience(s);
     c.patience += tea;
@@ -236,8 +256,47 @@ export class ShopScene extends Phaser.Scene {
     });
   }
 
+  /** Now and then: a wanted thief in disguise, a regular collecting a commission, a new commission, or a lingerer. */
+  private specialCustomer(): Customer | undefined {
+    const s = this.state;
+    const wanted = atLarge(s);
+    if (wanted.length && chance(0.07)) {
+      const t = pick(wanted);
+      const c = generateSeller(s.reputation, { personality: 'conartist', fake: false, stolen: true });
+      c.look = structuredClone(t.look);
+      c.wantedId = t.id;
+      return c;
+    }
+    for (const r of s.requests) {
+      const item = matchingItem(s, r);
+      if (!item || !chance(0.5)) continue;
+      const c = generateBuyer(s.reputation, item, buyerBonus(s));
+      c.name = r.name;
+      c.look = r.look;
+      c.requestId = r.id;
+      c.willingness = Math.round(estimateValue(item) * r.premium * buyerBonus(s));
+      c.patience += 2;
+      c.maxPatience += 2;
+      return c;
+    }
+    if (canOfferRequest(s) && chance(0.07)) {
+      const r = makeRequest(s);
+      const c = generateLingerer(false, s.inventory[0] ?? generateItem(s.reputation));
+      c.intent = 'request';
+      c.name = r.name;
+      c.look = r.look;
+      c.requestId = r.id;
+      this.offer = r;
+      return c;
+    }
+    if (s.inventory.length >= 3 && chance(0.08)) return generateLingerer(chance(thiefChance(s)), pick(s.inventory));
+    return undefined;
+  }
+
   private greet(c: Customer): void {
     this.busy = false;
+    if (c.intent === 'browse') return this.greetBrowser(c);
+    if (c.intent === 'request') return this.greetRequest(c);
     world().showCounterItem(c.item);
     this.showCard(c.item);
 
@@ -248,7 +307,8 @@ export class ShopScene extends Phaser.Scene {
         onOffer: (amount) => this.onOffer(amount),
         onPayAsk: () => this.buyItem(c.ask),
         onDecline: () => this.onDecline(),
-      }, checksFor(c.item, tools(this.state)));
+        onCallWatch: () => this.onCallWatch(),
+      }, checksFor(c.item, tools(this.state)), noticesOn(this.state) && c.item.stolen ? '⚠ On a Watch notice: reported stolen!' : undefined);
       // The apprentice reads the hallmark while you chat (free: costs no patience).
       if (hasApprentice(this.state) && c.item.known.mark === undefined) {
         this.time.delayedCall(900, () => {
@@ -262,7 +322,9 @@ export class ShopScene extends Phaser.Scene {
       }
     } else {
       world().setStockDimmed(c.item.id, true);
-      this.dialog.say(c.name, say('buyer.greet', { item: c.item.name }));
+      this.dialog.say(c.name, c.requestId
+        ? `You found one! That ${c.item.name} is just what I asked for. As promised, I'll pay handsomely.`
+        : say('buyer.greet', { item: c.item.name }));
       this.ledger.showBuyer(c, {
         onQuote: (amount) => this.onQuote(amount),
         onAcceptCounter: () => this.sellItem(c.lastCounter ?? 0),
@@ -429,6 +491,88 @@ export class ShopScene extends Phaser.Scene {
     this.leave();
   }
 
+  // ----- the City Watch, lingerers and commissions -----
+
+  private onCallWatch(): void {
+    const c = this.customer;
+    const s = this.state;
+    if (!c || this.busy) return;
+    this.busy = true;
+    this.ledger.lock();
+    const r = callWatch(s, c);
+    applyWatch(s, r);
+    if (r.kind === 'forger') {
+      s.log.fakesSpotted++;
+      s.stats.fakesTurned++;
+      gainXp(s, XP.forgery);
+    } else if (r.kind !== 'innocent') gainXp(s, r.kind === 'wanted' ? 60 : 10);
+    this.dialog.say(CONSTABLE, r.line);
+    if (r.kind === 'innocent') {
+      sfx('error');
+      floatText(this, FLOAT_X, FLOAT_Y, `False alarm!  ${r.rep} rep`, '#ffa08a');
+      world().customerBounce();
+    } else {
+      sfx(r.kind === 'wanted' ? 'fanfare' : 'good');
+      floatText(this, FLOAT_X, FLOAT_Y, r.kind === 'wanted' ? `Bounty claimed! +${r.reward}g` : `Reward +${r.reward}g`, '#b8f08a');
+    }
+    this.hud.set(s, r.reward);
+    this.leave();
+  }
+
+  private greetBrowser(c: Customer): void {
+    this.dialog.say(c.name, pick(['…', 'Just looking.', 'Mm. Nice things you have here.', "Don't mind me."]));
+    const growl = upgradeLevel(this.state, 'watchdog') > 0 && !!c.thief;
+    if (growl) sfx('error');
+    this.ledger.showBrowser(c, {
+      onKeepEye: () => {
+        if (this.busy) return;
+        this.dialog.say('', c.thief ? `${c.name} notices you watching, and slips out empty-handed.` : `${c.name} browses a while, nods politely, and leaves.`);
+        this.leave();
+      },
+      onCallWatch: () => this.onCallWatch(),
+      onIgnore: () => {
+        if (this.busy) return;
+        const taken = c.thief ? pickpocket(this.state) : undefined;
+        this.dialog.say('', `${c.name} wanders out.`);
+        if (taken) {
+          this.time.delayedCall(1900, () => {
+            world().setStock(this.state.inventory);
+            floatText(this, FLOAT_X, FLOAT_Y, `Pickpocketed: ${taken.name}!`, '#ffa08a', 22);
+            sfx('error');
+          });
+        }
+        this.leave();
+      },
+    }, growl);
+  }
+
+  private greetRequest(c: Customer): void {
+    const r = this.offer;
+    if (!r) return this.leave();
+    const kind = ITEM_TYPES[r.typeId].names[0].toLowerCase();
+    const rarity = RARITY[r.minRarity].name;
+    this.dialog.say(c.name, `I'm hunting for ${aOrAn(kind)}, ${rarity} or finer. Find me one by day ${r.due} and I'll pay well over the odds.`);
+    this.ledger.showRequest(`${rarity}+ ${ITEM_TYPES[r.typeId].names[0]}`, [
+      `${c.name} will pay about ${Math.round(r.premium * 100)}% of its worth for ${aOrAn(kind)} of ${rarity} quality or better.`,
+      `Due by the evening of day ${r.due}. They'll call back when you have one on the shelf. Genuine pieces only!`,
+    ], {
+      onAccept: () => {
+        if (this.busy) return;
+        this.state.requests.push(r);
+        this.dialog.say(c.name, 'Splendid! I knew this was the shop to ask.');
+        sfx('good');
+        this.offer = undefined;
+        this.leave();
+      },
+      onDecline: () => {
+        if (this.busy) return;
+        this.dialog.say(c.name, 'A pity. Another time, perhaps.');
+        this.offer = undefined;
+        this.leave();
+      },
+    });
+  }
+
   // ----- buying from you -----
 
   private onQuote(amount: number): void {
@@ -473,6 +617,12 @@ export class ShopScene extends Phaser.Scene {
     s.log.sold++;
     s.log.earned += price;
     recordSale(s, price);
+    if (item.stolen) s.watch.fenced++;
+    if (c.requestId) {
+      s.requests = s.requests.filter((r) => r.id !== c.requestId);
+      changeRep(s, 3);
+      this.time.delayedCall(900, () => floatText(this, FLOAT_X, FLOAT_Y - 50, 'Commission complete!  +3 rep', '#ffe08a', 24));
+    }
     gainXp(s, XP.sale(price));
     changeRep(s, item.isFake ? -2 : 1);
     this.hud.set(s, price);

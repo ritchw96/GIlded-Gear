@@ -43,6 +43,9 @@ export function drawItem(ctx: Ctx, item: Item): void {
     case 'dagger': dagger(ctx, k, glowCol, shoddy); break;
     case 'goggles': goggles(ctx, k, glowCol, item.rarity); break;
     case 'flask': flask(ctx, k, glowCol, r); break;
+    case 'musicbox': musicbox(ctx, k, glowCol, shoddy, item.rarity); break;
+    case 'telescope': telescope(ctx, k, glowCol, item.rarity); break;
+    case 'pistol': pistol(ctx, k, glowCol, shoddy, item.rarity); break;
   }
 
   // Tarnish and scratches on worn pieces
@@ -795,4 +798,218 @@ function flask(ctx: Ctx, k: Metal, glowCol: number, r: () => number): void {
   ctx.lineTo(5, 2);
   ctx.stroke();
   ctx.restore();
+}
+
+/** A lacquered music box with its lid thrown open, the brass cylinder and comb inside. */
+function musicbox(ctx: Ctx, k: Metal, glowCol: number, shoddy: boolean, rarity: number): void {
+  const wood = (x0: number, y0: number, x1: number, y1: number) =>
+    linear(ctx, x0, y0, x1, y1, [[0, '#9a4e22'], [0.45, '#6a2e12'], [1, '#3a1606']]);
+  // Lid, open and tilted back
+  ctx.fillStyle = wood(-50, -62, 50, -10);
+  ctx.beginPath();
+  ctx.moveTo(-50, -6);
+  ctx.lineTo(50, -6);
+  ctx.lineTo(42, -58);
+  ctx.lineTo(-42, -58);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = linear(ctx, 0, -54, 0, -10, [[0, '#a8283a'], [1, '#5a0e1a']]);
+  ctx.beginPath();
+  ctx.moveTo(-43, -10);
+  ctx.lineTo(43, -10);
+  ctx.lineTo(37, -52);
+  ctx.lineTo(-37, -52);
+  ctx.closePath();
+  ctx.fill();
+  // A little mirror in the lid
+  ctx.fillStyle = radial(ctx, 0, -32, 16, [[0, 'rgba(230,240,250,0.9)'], [1, 'rgba(140,160,180,0.8)']], -5, -38, 1);
+  ctx.beginPath();
+  ctx.ellipse(0, -31, 13, 15, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = metal(ctx, -14, -46, 14, -16, k);
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  // Box body
+  ctx.fillStyle = wood(-54, -6, 54, 46);
+  roundRect(ctx, -54, -6, 108, 50, 4);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,220,170,0.18)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-50, 4 + i * 8);
+    ctx.bezierCurveTo(-20, 1 + i * 8, 20, 8 + i * 8, 50, 3 + i * 8);
+    ctx.stroke();
+  }
+  // Mechanism peeking over the front edge: the pinned cylinder and the comb
+  ctx.fillStyle = metal(ctx, -34, -16, 34, -4, k);
+  roundRect(ctx, -34, -16, 68, 11, 5);
+  ctx.fill();
+  ctx.fillStyle = shoddy ? 'rgba(60,50,30,0.6)' : 'rgba(255,245,200,0.9)';
+  for (let i = 0; i < 16; i++) ctx.fillRect(-31 + i * 4, -14 + ((i * 7) % 5), 1.2, 1.2);
+  // Brass band and corners
+  ctx.fillStyle = metal(ctx, -54, -8, 54, -2, k);
+  ctx.fillRect(-54, -8, 108, 5);
+  for (const [x, y] of [[-50, -2], [50, -2], [-50, 40], [50, 40]]) metalDisc(ctx, x, y, 5, k);
+  // Escutcheon and keyhole
+  metalDisc(ctx, 0, 22, 8, k);
+  ctx.fillStyle = '#1a0e06';
+  ctx.beginPath();
+  ctx.arc(0, 20, 2.2, 0, TAU);
+  ctx.fill();
+  ctx.fillRect(-1, 20, 2, 6);
+  // Wind-up key on the side
+  ctx.strokeStyle = metal(ctx, 54, 14, 72, 26, k);
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(54, 20);
+  ctx.lineTo(64, 20);
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(70, 20, 5, 8, 0, 0, TAU);
+  ctx.stroke();
+  if (rarity >= 2) {
+    // A tiny aether dancer on a spindle
+    ctx.strokeStyle = metal(ctx, -2, -30, 2, -10, k);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.lineTo(0, -22);
+    ctx.stroke();
+    glow(ctx, 0, -27, 14, glowCol, shoddy ? 0.25 : 0.7);
+    sphere(ctx, 0, -27, 4, glowCol);
+  }
+}
+
+/** A three-draw brass telescope, eyepiece low on the left, objective up on the right. */
+function telescope(ctx: Ctx, k: Metal, glowCol: number, rarity: number): void {
+  ctx.save();
+  ctx.rotate(-0.55);
+  const tube = (x: number, len: number, r: number) => {
+    ctx.fillStyle = metal(ctx, x, -r, x, r, k);
+    roundRect(ctx, x, -r, len, r * 2, 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,250,220,0.25)';
+    ctx.fillRect(x + 2, -r + 2, len - 4, 2);
+  };
+  tube(-72, 50, 9);
+  tube(-26, 48, 11.5);
+  tube(18, 46, 14);
+  // Leather grip on the middle draw
+  ctx.fillStyle = linear(ctx, 0, -12, 0, 12, [[0, '#7a4a28'], [0.5, '#4a2a14'], [1, '#2a160a']]);
+  ctx.fillRect(-16, -12, 26, 24);
+  ctx.strokeStyle = 'rgba(255,220,170,0.4)';
+  ctx.setLineDash([2, 2]);
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(-14, -10, 22, 20);
+  ctx.setLineDash([]);
+  // Rings at the joints
+  for (const [x, r] of [[-26, 13], [18, 16], [62, 17], [-72, 11]] as const) {
+    ctx.fillStyle = metal(ctx, x - 3, -r, x + 3, r, k);
+    roundRect(ctx, x - 3, -r, 6, r * 2, 2);
+    ctx.fill();
+  }
+  // Objective lens
+  ctx.fillStyle = radial(ctx, 66, 0, 14, [[0, 'rgba(220,245,255,0.95)'], [0.7, 'rgba(90,150,190,0.9)'], [1, 'rgba(30,60,90,0.9)']], 63, -4, 1);
+  ctx.beginPath();
+  ctx.ellipse(66, 0, 5, 14, 0, 0, TAU);
+  ctx.fill();
+  // Eyepiece
+  ctx.fillStyle = '#1a120a';
+  ctx.beginPath();
+  ctx.ellipse(-74, 0, 3, 7, 0, 0, TAU);
+  ctx.fill();
+  if (rarity >= 1) {
+    // Finder scope on top
+    tube(10, 30, 4);
+    for (const x of [14, 34]) {
+      ctx.fillStyle = metal(ctx, x - 2, -16, x + 2, -10, k);
+      ctx.fillRect(x - 2, -16, 4, 6);
+    }
+  }
+  if (rarity >= 2) {
+    glow(ctx, 40, 0, 16, glowCol, 0.5);
+    sphere(ctx, 40, 0, 3.5, glowCol);
+  }
+  ctx.restore();
+}
+
+/** A pocket steam pistol: brass boiler, blued barrel, walnut grip, an aether vial on top. */
+function pistol(ctx: Ctx, k: Metal, glowCol: number, shoddy: boolean, rarity: number): void {
+  // Walnut grip
+  ctx.fillStyle = linear(ctx, -50, 0, -20, 50, [[0, '#8a4a20'], [0.5, '#5a2a10'], [1, '#2e1406']]);
+  ctx.beginPath();
+  ctx.moveTo(-30, -4);
+  ctx.quadraticCurveTo(-44, 20, -58, 46);
+  ctx.quadraticCurveTo(-46, 56, -32, 50);
+  ctx.quadraticCurveTo(-24, 24, -8, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,210,150,0.25)';
+  ctx.lineWidth = 0.8;
+  for (let i = 0; i < 6; i++) {
+    ctx.beginPath();
+    ctx.moveTo(-40 + i * 2, 14 + i * 5);
+    ctx.lineTo(-28 + i * 2, 10 + i * 5);
+    ctx.stroke();
+  }
+  // Barrel
+  const steel: Metal = shoddy ? 'dull' : 'steel';
+  ctx.fillStyle = metal(ctx, 0, -18, 0, -2, steel);
+  roundRect(ctx, -6, -17, 76, 13, 3);
+  ctx.fill();
+  ctx.fillStyle = '#0e0c0a';
+  ctx.beginPath();
+  ctx.arc(70, -10.5, 3.5, 0, TAU);
+  ctx.fill();
+  // Boiler / frame
+  ctx.fillStyle = metal(ctx, -30, -26, -30, 12, k);
+  roundRect(ctx, -32, -24, 40, 32, 10);
+  ctx.fill();
+  for (let i = 0; i < 4; i++) rivet(ctx, -26 + i * 10, -18, 1.4);
+  for (let i = 0; i < 4; i++) rivet(ctx, -26 + i * 10, 3, 1.4);
+  // Hammer
+  ctx.fillStyle = metal(ctx, -40, -34, -30, -20, steel);
+  ctx.beginPath();
+  ctx.moveTo(-32, -20);
+  ctx.lineTo(-40, -32);
+  ctx.lineTo(-34, -34);
+  ctx.lineTo(-26, -22);
+  ctx.closePath();
+  ctx.fill();
+  // Trigger and guard
+  ctx.strokeStyle = metal(ctx, -24, 4, -4, 24, k);
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(-14, 12, 10, 0.1, Math.PI * 0.95);
+  ctx.stroke();
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-12, 6);
+  ctx.quadraticCurveTo(-14, 14, -18, 16);
+  ctx.stroke();
+  // Pressure gauge on the side
+  metalDisc(ctx, -12, -8, 8, k);
+  ctx.fillStyle = '#f2e8d0';
+  ctx.beginPath();
+  ctx.arc(-12, -8, 5.5, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = '#9a2a18';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-12, -8);
+  ctx.lineTo(-9, -11.5);
+  ctx.stroke();
+  if (rarity >= 1) {
+    // Aether vial on top of the frame
+    glow(ctx, -10, -32, 16, glowCol, shoddy ? 0.2 : 0.55);
+    ctx.fillStyle = css(glowCol, shoddy ? 0.4 : 0.9);
+    roundRect(ctx, -18, -38, 16, 10, 4);
+    ctx.fill();
+    ctx.strokeStyle = metal(ctx, -20, -40, 0, -26, k);
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, -19, -39, 18, 12, 4);
+    ctx.stroke();
+  }
 }

@@ -94,6 +94,7 @@ export function initAudio(): void {
     else void ctx.resume();
   });
   window.addEventListener('keydown', (e) => {
+    if (typingIn(e)) return;
     if (e.key === 'm' || e.key === 'M') toggleAll();
   });
 }
@@ -120,6 +121,12 @@ export function setPrefs(p: Partial<Prefs>): void {
 export function toggleAll(): boolean {
   setPrefs({ muted: !prefs.muted });
   return !prefs.muted;
+}
+
+/** True when a key press is going into a text field (so M doesn't mute while typing). */
+export function typingIn(e: KeyboardEvent): boolean {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
 }
 
 export const midiHz = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);

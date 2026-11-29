@@ -12,7 +12,8 @@ import { Button } from '../ui/Button';
 import { floatText, head, txt } from '../ui/text';
 import { setupCamera } from './camera';
 import { awardSeals, charterOpen, OBJECTIVES, SEAL_STIPEND } from '../game/charter';
-import { FEATURE_LEVEL, levelProgress, newLevels, shopLevel, unlocked, unlocksAt, type Feature } from '../game/progression';
+import { wantedOpen } from '../game/watch';
+import { FEATURE_LEVEL, levelProgress, maxTier, newLevels, shopLevel, TIERS, unlocked, unlocksAt, type Feature } from '../game/progression';
 import { sfx } from '../audio/sfx';
 import { ensureMode, isMode } from '../modes';
 import { settingsLink, soundToggle } from '../ui/soundToggle';
@@ -31,7 +32,7 @@ function debtRow(s: GameState): [string, string, string?] {
   return ['Next instalment', `${n.amount}g on day ${n.day} (${n.day - s.day} days)`];
 }
 
-type Dest = 'Shop' | 'Raid' | 'Workshop' | 'Upgrades' | 'Expedition' | 'Auction' | 'Charter';
+type Dest = 'Shop' | 'Raid' | 'Workshop' | 'Upgrades' | 'Expedition' | 'Auction' | 'Charter' | 'Notices';
 
 /** Closing time: the day's ledger, plus the evening's choices. */
 export class SummaryScene extends Phaser.Scene {
@@ -66,7 +67,7 @@ export class SummaryScene extends Phaser.Scene {
       ['Gold', `${L.startGold}g → ${s.gold}g  (${sign(goldDelta)})`, goldDelta >= 0 ? '#2f5e24' : '#9a2a18'],
       ['Reputation', `${L.startRep} → ${s.reputation}  (${sign(repDelta)})`, repDelta >= 0 ? '#2f5e24' : '#9a2a18'],
       ['Stock on shelves', `${s.inventory.length}/${shelfCapacity(s)}, est. ${stockValue}g`],
-      ['Forgeries turned away', `${L.fakesSpotted}`],
+      ['Forgeries turned away', `${L.fakesSpotted}   ·   Watch standing ${s.watch.standing}`],
       levelRow(s),
       ['Upkeep due tonight', `−${upkeep(s)}g`, '#9a2a18'],
       debtRow(s),
@@ -101,13 +102,13 @@ export class SummaryScene extends Phaser.Scene {
     const div = this.add.graphics();
     div.lineStyle(2, 0x8a6a40, 0.35).lineBetween(x + 650, y + 40, x + 650, y + h - 40);
 
-    const go = (scene: Dest) => {
+    const go = (scene: Dest, data?: object) => {
       save(s);
       this.cameras.main.fadeOut(400, 0, 0, 0);
       // Night modes are downloaded on first use (usually prefetched already); fetch during the fade.
       const ready = isMode(scene) ? ensureMode(this.game, scene) : Promise.resolve();
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-        ready.then(() => this.scene.start(scene), () => {
+        ready.then(() => this.scene.start(scene, data), () => {
           this.cameras.main.fadeIn(300, 0, 0, 0);
           txt(this, WIDTH / 2, HEIGHT - 16, 'Could not load that mode. Check your connection and try again.', 16, '#ffb08a').setOrigin(0.5, 1);
         });
@@ -123,7 +124,10 @@ export class SummaryScene extends Phaser.Scene {
     // Night modes open as the shop levels up.
     const nightOut = (feature: Feature, by: number, label: string, blurb: string, dest: Dest, variant?: 'red') => {
       const open = unlocked(s, feature);
-      const b = new Button(this, cx, by, { w: bw, h: 48, label: open ? label : `${label} (Lv ${FEATURE_LEVEL[feature]})`, size: open ? 17 : 15, variant: open ? variant : undefined, onClick: () => go(dest) });
+      const b = new Button(this, cx, by, {
+        w: bw, h: 48, label: open ? label : `${label} (Lv ${FEATURE_LEVEL[feature]})`, size: open ? 17 : 15, variant: open ? variant : undefined,
+        onClick: () => (maxTier(s) > 0 ? this.chooseTier(label, (tier) => go(dest, { tier })) : go(dest, { tier: 0 })),
+      });
       b.setEnabled(open);
       this.add.existing(b);
       txt(this, cx, by + 29, open ? blurb : `Opens at shop level ${FEATURE_LEVEL[feature]}`, 13, INK_FAINT, { fontStyle: 'italic' }).setOrigin(0.5, 0);
@@ -149,13 +153,19 @@ export class SummaryScene extends Phaser.Scene {
         go('Shop');
       },
     }));
-    if (charterOpen(s)) {
+    // The Notice Board (Watch, commissions, Wanted), and the Guild Charter once the debt is paid.
+    const charter = charterOpen(s);
+    const busy = s.requests.length ? ` (${s.requests.length})` : wantedOpen(s) ? ' (Wanted!)' : '';
+    this.add.existing(new Button(this, lx + lw / 2 + (charter ? -145 : 0), y + h - 52, {
+      w: charter ? 270 : 300, h: 44, size: 16, label: `Notice Board${busy}`, onClick: () => go('Notices'),
+    }));
+    if (charter) {
       fresh.forEach((o, i) => this.time.delayedCall(700 + i * 1400, () => {
         floatText(this, WIDTH / 2, 300, `Guild Seal earned: ${o.name}  +${SEAL_STIPEND}g`, '#ffe08a', 26);
         sfx('fanfare');
       }));
-      this.add.existing(new Button(this, lx + lw / 2, y + h - 52, {
-        w: 300, h: 44, size: 16, label: s.charter.granted ? 'Guild Charter (granted)' : `Guild Charter (${s.charter.seals.length}/${OBJECTIVES.length} seals)`,
+      this.add.existing(new Button(this, lx + lw / 2 + 145, y + h - 52, {
+        w: 270, h: 44, size: 15, label: s.charter.granted ? 'Guild Charter (granted)' : `Guild Charter (${s.charter.seals.length}/${OBJECTIVES.length} seals)`,
         onClick: () => go('Charter'),
       }));
     }
@@ -167,6 +177,29 @@ export class SummaryScene extends Phaser.Scene {
       this.time.delayedCall(600, () => this.showLevelUp(grown));
     }
     this.cameras.main.fadeIn(500, 0, 0, 0);
+  }
+
+  /** Picks the night's danger tier once tougher tiers are unlocked. */
+  private chooseTier(title: string, start: (tier: number) => void): void {
+    const s = this.registry.get('state') as GameState;
+    const c = this.add.container(0, 0).setDepth(80);
+    c.add(this.add.rectangle(0, 0, WIDTH, HEIGHT, 0x000000, 0.55).setOrigin(0).setInteractive());
+    const w = 560, h = 160 + TIERS.length * 96, x = (WIDTH - w) / 2, y = (HEIGHT - h) / 2;
+    c.add(this.add.image(x - PANEL_PAD, y - PANEL_PAD, parchmentPanel(this, w, h)).setOrigin(0).setScale(1 / RES));
+    c.add(head(this, WIDTH / 2, y + 44, title, 26, '#5a3610').setOrigin(0.5));
+    c.add(txt(this, WIDTH / 2, y + 78, 'How dangerous a night do you want?', 17, INK_SOFT, { fontStyle: 'italic' }).setOrigin(0.5));
+    TIERS.forEach((t, i) => {
+      const by = y + 132 + i * 96;
+      const open = i <= maxTier(s);
+      const b = new Button(this, x + 130, by, {
+        w: 200, h: 50, label: open ? t.name : `${t.name} (Lv ${t.level})`, size: open ? 18 : 14,
+        variant: i === 2 ? 'red' : i === 1 ? 'green' : undefined, onClick: () => start(i),
+      });
+      b.setEnabled(open);
+      c.add(b);
+      c.add(txt(this, x + 250, by, t.blurb, 15, open ? INK : INK_FAINT, { fontStyle: 'italic', wordWrap: { width: w - 290 } }).setOrigin(0, 0.5));
+    });
+    c.add(new Button(this, WIDTH / 2, y + h - 36, { w: 160, h: 40, label: 'Back', size: 15, onClick: () => c.destroy() }));
   }
 
   /** "The shop grows!": what the new shop level(s) unlock. */

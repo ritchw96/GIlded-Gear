@@ -38,6 +38,12 @@ export class RaidScene extends Phaser.Scene {
     super('Raid');
   }
 
+  private tier = 0;
+
+  init(data: { tier?: number }): void {
+    this.tier = data?.tier ?? 0;
+  }
+
   create(): void {
     playMusic('raid');
     this.state = (this.registry.get('state') as GameState | undefined) ?? load() ?? newGame();
@@ -61,7 +67,7 @@ export class RaidScene extends Phaser.Scene {
       time: (t) => this.drawTime(t),
       boss: (frac) => this.drawBoss(frac),
       end: (victory) => this.showResults(victory),
-    }, this.state.gear);
+    }, this.state.gear, this.tier);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => world().raid.stop());
     this.showIntro();
     this.cameras.main.fadeIn(600, 0, 0, 0);

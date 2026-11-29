@@ -63,6 +63,13 @@ keyPassword=...
 
 Then `npm run build`, `npx cap sync android`, and in `android/`: `./gradlew bundleRelease`.
 
+## Store listing
+
+`docs/store/listing.md` has the name, short and full descriptions, category, content-rating and data-safety
+answers, ready to paste into the Play Console. Screenshots (2560×1440) and the 1024×500 feature graphic are in
+`docs/store/`; regenerate the screenshots with `npm run dev` in one terminal and `npm run screenshots` in another.
+The privacy policy is served with the web build at https://ritchw96.github.io/GIlded-Gear/privacy.html.
+
 ## Desktop
 
 `npm run desktop:dist` builds an installer into `release/` for the OS you're on (Windows NSIS, macOS DMG,

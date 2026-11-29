@@ -1,6 +1,6 @@
 import { chance, pick, rand, randInt, seeded, shuffle, uid, weighted } from './rng';
 
-export type ItemTypeId = 'watch' | 'compass' | 'lantern' | 'bird' | 'dagger' | 'goggles' | 'flask';
+export type ItemTypeId = 'watch' | 'compass' | 'lantern' | 'bird' | 'dagger' | 'goggles' | 'flask' | 'musicbox' | 'telescope' | 'pistol';
 export type CheckId = 'mark' | 'weight' | 'craft' | 'tone' | 'gears';
 export type Rarity = 0 | 1 | 2 | 3;
 
@@ -13,7 +13,7 @@ export const CHECKS: { id: CheckId; label: string; button: string }[] = [
 ];
 
 /** Item types with a gear train the Gear Gauge can measure. */
-export const MECHANICAL: ItemTypeId[] = ['watch', 'bird', 'compass'];
+export const MECHANICAL: ItemTypeId[] = ['watch', 'bird', 'compass', 'musicbox', 'pistol'];
 
 /** Which inspection tools the shop owns beyond the basic three. */
 export interface ToolSet {
@@ -89,6 +89,21 @@ export const ITEM_TYPES: Record<ItemTypeId, ItemType> = {
     craftOk: 'The liquid shifts colour as it swirls: a living elixir.',
     craftBad: 'Coloured water. It smells faintly of tea.',
   },
+  musicbox: {
+    id: 'musicbox', names: ['Clockwork Music Box', 'Aether Chime Box', 'Singing Casket'], material: 'lacquered wood and brass', weight: 520, base: 60,
+    craftOk: 'Lift the lid and a waltz plays, every pin on the cylinder true.',
+    craftBad: 'The cylinder pins are glued on. It rattles out three wrong notes.',
+  },
+  telescope: {
+    id: 'telescope', names: ['Brass Spyglass', 'Star Telescope', "Skyfarer's Glass"], material: 'brass and ground glass', weight: 680, base: 75,
+    craftOk: 'Draw it out and the far rooftops snap into crisp focus.',
+    craftBad: 'The lenses are bottle glass. Everything swims in a blur.',
+  },
+  pistol: {
+    id: 'pistol', names: ['Pocket Steam Pistol', 'Aether Derringer', 'Duelling Pepperbox'], material: 'blued steel and walnut', weight: 450, base: 85,
+    craftOk: 'The action cycles with a buttery click and a hiss of true steam.',
+    craftBad: 'The hammer is a painted stub. Nothing inside is connected.',
+  },
 };
 
 export const MAKERS = ['Cogsworth & Sons', 'Ironvale Guild', 'Madame Verrine', 'Aetherworks Co.', 'Old Brassmere', 'Thistlewick Foundry'];
@@ -113,6 +128,8 @@ export interface Item {
   weight: number;
   seed: number;
   paid?: number;
+  /** Genuine, but stolen: the Watch may trace it (and confiscate it) once it's on your shelves. */
+  stolen?: boolean;
   /** What the player has found out: true = check passed, false = check failed. */
   known: Partial<Record<CheckId, boolean>>;
 }

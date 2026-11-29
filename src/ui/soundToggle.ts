@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { audioPrefs, toggleAll } from '../audio/engine';
+import { audioPrefs, toggleAll, typingIn } from '../audio/engine';
 import { txt } from './text';
 
 /** A small "Sound on / off" text toggle (the M key does the same on PC). */
@@ -11,6 +11,7 @@ export function soundToggle(scene: Phaser.Scene, x: number, y: number, color = '
     t.setText(label());
   });
   const onKey = (e: KeyboardEvent) => {
+    if (typingIn(e)) return;
     if (e.key === 'm' || e.key === 'M') scene.time.delayedCall(0, () => t.active && t.setText(label()));
   };
   window.addEventListener('keydown', onKey);

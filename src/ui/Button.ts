@@ -4,6 +4,9 @@ import { RES } from '../art/canvas';
 import { buttonTexture, type ButtonState, type ButtonVariant } from '../art/uiArt';
 import { head } from './text';
 
+/** A phone or tablet (coarse pointer): buttons get bigger tap targets. */
+export const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
 export interface ButtonOpts {
   w: number;
   h: number;
@@ -40,7 +43,13 @@ export class Button extends Phaser.GameObjects.Container {
     this.add([this.img, this.label]);
     this.fitLabel();
     this.setSize(opts.w, opts.h);
-    this.setInteractive({ useHandCursor: true });
+    // On touch screens the game is scaled down, so give fingers a taller target than the button draws.
+    const px = TOUCH ? 4 : 0, py = TOUCH ? Math.max(4, (52 - opts.h) / 2 + 3) : 0;
+    this.setInteractive({
+      hitArea: new Phaser.Geom.Rectangle(-px, -py, opts.w + px * 2, opts.h + py * 2),
+      hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+      useHandCursor: true,
+    });
     this.on('pointerover', () => { this.hovering = true; this.show(this.enabled ? 'hover' : 'idle'); });
     this.on('pointerout', () => { this.hovering = false; this.show('idle'); });
     this.on('pointerdown', () => { if (this.enabled) this.show('down'); });

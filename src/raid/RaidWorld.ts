@@ -11,6 +11,7 @@ import { flagstones, ring, runeCircle, softDisc } from './arena';
 import { monsterSheet, type MonsterKind } from './monsters';
 import type { GearLevels } from '../game/workshop';
 import { rollUpgrades, type Loadout, type Upgrade, type WeaponId } from './weapons';
+import { TIERS, type Tier } from '../game/progression';
 
 /** Seconds of horde before the boss arrives. */
 export const RAID_LENGTH = 180;
@@ -115,6 +116,8 @@ export class RaidWorld {
   private pendingLevels = 0;
   private ambient: THREE.Object3D[] = [];
   private gear: GearLevels = {};
+  /** The night's danger tier (chosen at closing time). */
+  private tier: Tier = TIERS[0];
 
   constructor(private readonly renderer: THREE.WebGLRenderer) {
     this.scene.background = new THREE.Color(0x0c0812);
@@ -232,8 +235,9 @@ export class RaidWorld {
 
   // ------------------------------------------------------------------ run lifecycle
 
-  start(look: Look, events: RaidEvents, gear: GearLevels = {}): void {
+  start(look: Look, events: RaidEvents, gear: GearLevels = {}, tier = 0): void {
     this.stop();
+    this.tier = TIERS[tier] ?? TIERS[0];
     this.events = events;
     this.active = true;
     this.paused = false;
@@ -410,9 +414,9 @@ export class RaidWorld {
     mesh.scale.set(1, 1, 1);
     this.scene.add(mesh);
     // Monsters toughen as the night goes on (x1.8 by the boss, down from x2.4).
-    const scale = kind === 'behemoth' ? 1 : 1 + this.time / 220;
+    const scale = (kind === 'behemoth' ? 1 + (this.tier.hp - 1) * 0.7 : 1 + this.time / 220) * (kind === 'behemoth' ? 1 : this.tier.hp);
     const e: Enemy = {
-      kind, mesh, x, z, hp: st.hp * scale, maxHp: st.hp * scale, speed: st.speed * (0.9 + Math.random() * 0.2), dmg: st.dmg, xp: st.xp,
+      kind, mesh, x, z, hp: st.hp * scale, maxHp: st.hp * scale, speed: st.speed * (0.9 + Math.random() * 0.2), dmg: Math.round(st.dmg * this.tier.dmg), xp: st.xp,
       t: Math.random(), flash: 0, gearHit: 0, auraHit: 0, dead: false, facing: 1, radius: 0.35 * st.scale,
     };
     this.enemies.push(e);
@@ -783,7 +787,9 @@ export class RaidWorld {
         this.pickups.splice(i, 1);
         sfx('pickup');
         if (p.mat) {
-          this.loot[p.mat] = (this.loot[p.mat] ?? 0) + 1;
+          // Richer tiers yield more per pickup (the fraction is a chance of one extra).
+          const n = Math.floor(this.tier.loot) + (Math.random() < this.tier.loot % 1 ? 1 : 0);
+          this.loot[p.mat] = (this.loot[p.mat] ?? 0) + n;
           this.events.loot(this.loot);
         } else {
           this.xp += p.xp;

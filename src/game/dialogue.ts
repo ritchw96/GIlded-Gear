@@ -51,7 +51,9 @@ const LINES: Record<string, string[]> = {
 
 export function say(key: string, vars: Record<string, string | number> = {}): string {
   const options = LINES[key] ?? [key];
-  return pick(options).replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? `{${k}}`));
+  const line = pick(options).replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? `{${k}}`));
+  // "a Everyday Glyphblade" -> "an Everyday Glyphblade"
+  return line.replace(/\b([Aa]) ([AEIOUaeiou])/g, '$1n $2');
 }
 
 export const TIPS = [
@@ -61,4 +63,14 @@ export const TIPS = [
   'Tip: lowball too hard and a customer may storm out.',
   'Tip: selling a forgery to a sharp-eyed buyer will hurt your reputation.',
   'Tip: higher reputation brings rarer items and richer buyers.',
+  'Tip: caught a forger? Call the Watch for a reward. Accuse an honest seller and it backfires.',
+  'Tip: hoods, shifty eyes and lingering by the shelves: watch out for pickpockets.',
+  'Tip: a bargain with no questions asked may be stolen. The Watch can trace it back to you.',
+  'Tip: regulars pay handsomely when you find the pieces they ask for.',
 ];
+
+/** "a lantern" / "an aether lantern". */
+export function aOrAn(word: string): string {
+  if (/goggles$/i.test(word)) return `a pair of ${word}`;
+  return `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
+}

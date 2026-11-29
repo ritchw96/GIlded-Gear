@@ -8,6 +8,7 @@ import { clamp } from './rng';
 import { collectDebt, freshStory, type StoryState } from './story';
 import type { CharterState, LifetimeStats } from './charter';
 import { LEVEL_XP, type Progress } from './progression';
+import { expireRequests, freshExtras, postWanted, traceStolen, wantedOpen, type Extras } from './watch';
 
 const SAVE_KEY = 'gilded-gear-save-v1';
 
@@ -38,7 +39,7 @@ export function defaultPlayer(): Player {
   };
 }
 
-export interface GameState {
+export interface GameState extends Extras {
   version: 1;
   player: Player;
   day: number;
@@ -86,6 +87,7 @@ export function newGame(): GameState {
     story: freshStory(), tutorialDone: false,
     charter: { seals: [], granted: false }, stats: { bestSale: 0, fakesTurned: 0, wardens: 0 },
     progress: { xp: 0, seenLevel: 1 },
+    ...freshExtras(),
   };
 }
 
@@ -96,7 +98,11 @@ export const LATE_START_PENALTY = 3;
 export function startNextDay(s: GameState, opts: { late?: boolean } = {}): void {
   s.gold = Math.max(0, s.gold - upkeep(s));
   collectDebt(s);
+  traceStolen(s);
   s.day += 1;
+  expireRequests(s);
+  // The Wanted board: first wave when it opens, a new (richer) wave once everyone is caught.
+  if (wantedOpen(s) && (s.wanted.wave === 0 || s.wanted.thieves.every((t) => t.caught))) postWanted(s);
   s.lateStart = !!opts.late;
   s.customersPerDay = customersPerDay(s) - (s.lateStart ? LATE_START_PENALTY : 0);
   s.customerIndex = 0;
@@ -119,8 +125,17 @@ export function load(): GameState | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    const s = JSON.parse(raw) as GameState;
-    if (!s || s.version !== 1) return null;
+    return migrate(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+/** Brings a save from any earlier version up to date (fills in fields added since). Null if it isn't a save. */
+function migrate(data: unknown): GameState | null {
+  {
+    const s = data as GameState;
+    if (!s || typeof s !== 'object' || s.version !== 1 || !Array.isArray(s.inventory) || typeof s.day !== 'number') return null;
     s.player ??= defaultPlayer();
     s.materials ??= {};
     s.raids ??= { fought: 0, won: 0 };
@@ -136,7 +151,36 @@ export function load(): GameState | null {
     s.stats ??= { bestSale: s.fairs.best, fakesTurned: 0, wardens: 0 };
     // Shops from before shop levels keep every mode they already had (level 4).
     s.progress ??= s.day > 1 ? { xp: LEVEL_XP[3], seenLevel: 4 } : { xp: 0, seenLevel: 1 };
+    const ex = freshExtras();
+    s.watch ??= ex.watch;
+    s.wanted ??= ex.wanted;
+    s.requests ??= ex.requests;
+    s.visits ??= ex.visits;
     return s;
+  }
+}
+
+// ------------------------------------------------------------------ moving a save between devices
+
+const CODE_PREFIX = 'GG1.';
+
+/** A save code: the whole game as one line of text (base64 of the JSON), to copy to another device. */
+export function exportSave(s: GameState): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(s));
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return CODE_PREFIX + btoa(bin);
+}
+
+/** Reads a save code (or a raw save file's JSON). Returns null if it isn't a valid save. */
+export function importSave(code: string): GameState | null {
+  try {
+    const text = code.trim();
+    if (text.startsWith('{')) return migrate(JSON.parse(text));
+    if (!text.startsWith(CODE_PREFIX)) return null;
+    const bin = atob(text.slice(CODE_PREFIX.length).replace(/\s+/g, ''));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return migrate(JSON.parse(new TextDecoder().decode(bytes)));
   } catch {
     return null;
   }

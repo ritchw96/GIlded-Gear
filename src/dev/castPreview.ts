@@ -59,7 +59,7 @@ export function showWalk(index = 1): void {
 
 export function showItems(): void {
   const sc = 8;
-  const types: ItemTypeId[] = ['watch', 'compass', 'lantern', 'bird', 'dagger', 'goggles', 'flask'];
+  const types: ItemTypeId[] = ['watch', 'compass', 'lantern', 'bird', 'dagger', 'goggles', 'flask', 'musicbox', 'telescope', 'pistol'];
   const c = document.createElement('canvas');
   c.width = ICON * sc * types.length;
   c.height = ICON * sc * 2;

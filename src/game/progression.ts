@@ -33,6 +33,7 @@ export const UPGRADE_LEVEL: Partial<Record<ShopUpgradeId, number>> = {
   window: 2,
   tea: 2,
   apprentice: 4,
+  watchdog: 3,
   fork: 5,
   gauge: 6,
 };
@@ -85,13 +86,15 @@ export function unlocksAt(level: number): string[] {
   const out: string[] = [];
   for (const [f, lv] of Object.entries(FEATURE_LEVEL) as [Feature, number][]) if (lv === level && lv > 1) out.push(FEATURE_NAME[f]);
   for (const [id, lv] of Object.entries(UPGRADE_LEVEL) as [ShopUpgradeId, number][]) if (lv === level) out.push(UPGRADE_NAMES[id]);
+  if (level === 6) out.push('Perilous raids and delves');
+  if (level === 8) out.push('Deadly raids and delves');
   if (level >= 7) out.push(`Buyers pay ${level - 6}% more (renown)`);
   return out;
 }
 
 const UPGRADE_NAMES: Record<ShopUpgradeId, string> = {
   cases: 'Glass Display Cases', lamps: 'Gaslight Chandeliers', sign: 'Painted Shop Sign', window: 'Window Display',
-  tea: 'Tea Service', apprentice: 'Apprentice Appraiser', fork: 'Aether Tuning Fork', gauge: 'Gear Gauge',
+  tea: 'Tea Service', apprentice: 'Apprentice Appraiser', watchdog: 'Brass Watchdog', fork: 'Aether Tuning Fork', gauge: 'Gear Gauge',
 };
 
 /** From level 7 a well-known shop commands a little more from every buyer. */
@@ -106,4 +109,32 @@ export function newLevels(s: GameState): number[] {
   for (let l = s.progress.seenLevel + 1; l <= lv; l++) out.push(l);
   s.progress.seenLevel = Math.max(s.progress.seenLevel, lv);
   return out;
+}
+
+// ------------------------------------------------------------------ danger tiers for nights out
+
+export interface Tier {
+  name: string;
+  blurb: string;
+  /** Shop level needed. */
+  level: number;
+  /** Raid monsters' health and damage. */
+  hp: number;
+  dmg: number;
+  /** Raid materials multiplier. */
+  loot: number;
+  /** Undercroft: foes and relics behave as if this many depths deeper. */
+  depth: number;
+}
+
+export const TIERS: Tier[] = [
+  { name: 'Ordinary', blurb: 'The usual dangers and the usual rewards.', level: 1, hp: 1, dmg: 1, loot: 1, depth: 0 },
+  { name: 'Perilous', blurb: 'Tougher foes. More materials, rarer relics, more coin.', level: 6, hp: 1.6, dmg: 1.25, loot: 1.6, depth: 1 },
+  { name: 'Deadly', blurb: 'Only for the well-equipped. The richest hauls of all.', level: 8, hp: 2.3, dmg: 1.5, loot: 2.3, depth: 2 },
+];
+
+export function maxTier(s: GameState): number {
+  let t = 0;
+  TIERS.forEach((x, i) => { if (shopLevel(s) >= x.level) t = i; });
+  return t;
 }

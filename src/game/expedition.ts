@@ -244,6 +244,8 @@ export interface Run {
   lantern: number;
   /** A shrine blessing that improves the next chest. */
   blessed: boolean;
+  /** The night's danger tier: foes, relics and coin act this many depths deeper. */
+  tier: number;
 }
 
 export function newRun(s: GameState): Run {
@@ -251,7 +253,7 @@ export function newRun(s: GameState): Run {
   return {
     hp: hpFor(k('cuirass')), maxHp: hpFor(k('cuirass')), atk: atk(k('sabre')), picks: picksFor(k('picks')), tonics: 1 + k('tonic'),
     satchel: [], satchelMax: 3 + k('satchel'), mats: {}, gold: 0, depth: 0, room: 0, roomsCleared: 0, kills: 0,
-    sweet: 34 + 10 * k('picks'), lantern: k('lantern'), blessed: false,
+    sweet: 34 + 10 * k('picks'), lantern: k('lantern'), blessed: false, tier: 0,
   };
 }
 

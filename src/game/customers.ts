@@ -27,7 +27,8 @@ export interface Customer {
   id: string;
   name: string;
   personality: Personality;
-  intent: 'sell' | 'buy';
+  /** sell: brings an item; buy: wants one of yours; browse: lingers by the shelves; request: a regular's commission. */
+  intent: 'sell' | 'buy' | 'browse' | 'request';
   look: Look;
   patience: number;
   maxPatience: number;
@@ -42,6 +43,12 @@ export interface Customer {
   savvy: number;
   /** Buyer: their latest counter-offer. */
   lastCounter?: number;
+  /** Browser: whether they're really a pickpocket. */
+  thief?: boolean;
+  /** A wanted thief from the Wanted board, in disguise as a seller. */
+  wantedId?: string;
+  /** A regular's request this customer is making or collecting. */
+  requestId?: string;
 }
 
 const FIRST = ['Ada', 'Barnaby', 'Cornelius', 'Delphine', 'Edwin', 'Florence', 'Gideon', 'Hester', 'Ignatius', 'Josephine',
@@ -96,12 +103,14 @@ function makeLook(personality: Personality): Look {
   };
 }
 
-export function generateSeller(reputation: number, force: { personality?: Personality; fake?: boolean } = {}): Customer {
+export function generateSeller(reputation: number, force: { personality?: Personality; fake?: boolean; stolen?: boolean } = {}): Customer {
   const personality = force.personality ?? weighted<Personality>([
     ['honest', 30], ['desperate', 14], ['shrewd', 20], ['conartist', Math.max(8, 24 - reputation / 8)], ['clueless', 14],
   ]);
   const p = PROFILES[personality];
   const item = generateItem(reputation, { fake: force.fake ?? chance(p.fake) });
+  // Some genuine pieces from shady or desperate sellers are stolen.
+  if (!item.isFake && force.stolen !== false) item.stolen = force.stolen ?? chance(personality === 'conartist' ? 0.35 : personality === 'desperate' ? 0.12 : 0.03);
   const gv = genuineValue(item);
   const ask = Math.max(2, Math.round(gv * rand(...p.ask)));
   const minAccept = Math.max(1, Math.min(ask, Math.round(gv * rand(...p.min))));
@@ -120,6 +129,21 @@ export function generateBuyer(reputation: number, item: Item, priceMult = 1): Cu
     patience, maxPatience: patience, item, ask: 0, minAccept: 0,
     willingness: Math.max(2, Math.round(gv * rand(1.05, 1.35) * (0.9 + reputation / 500) * priceMult)),
     savvy: rand(0.25, 0.7),
+  };
+}
+
+/** A random customer's look (for wanted posters and the like). */
+export function makeLookPublic(): Look {
+  return makeLook('honest');
+}
+
+/** Someone drifting along the shelves without a word: a browser, or a pickpocket. */
+export function generateLingerer(thief: boolean, sample: Item): Customer {
+  const look = makeLook(thief ? 'conartist' : 'honest');
+  if (thief && chance(0.6)) look.hat = 'hood';
+  return {
+    id: uid(), name: makeName(), personality: thief ? 'conartist' : 'honest', intent: 'browse', look,
+    patience: 3, maxPatience: 3, item: sample, ask: 0, minAccept: 0, willingness: 0, savvy: 0, thief,
   };
 }
 
