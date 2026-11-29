@@ -18,7 +18,7 @@ export const BENEFACTOR = 'Great-Aunt Hesper';
 export const LATE_INTEREST = 0.25;
 
 export const DEBT_SCHEDULE: { day: number; amount: number }[] = [
-  { day: 7, amount: 500 },
+  { day: 7, amount: 300 },
   { day: 14, amount: 1200 },
   { day: 21, amount: 2400 },
   { day: 28, amount: 4000 },
@@ -27,7 +27,7 @@ export const DEBT_SCHEDULE: { day: number; amount: number }[] = [
 
 export const TOTAL_DEBT = DEBT_SCHEDULE.reduce((a, d) => a + d.amount, 0);
 
-export type StoryEventKind = 'paid' | 'missed' | 'cleared' | 'foreclosed';
+export type StoryEventKind = 'paid' | 'missed' | 'cleared' | 'foreclosed' | 'charter';
 
 export interface StoryEvent {
   kind: StoryEventKind;
@@ -132,7 +132,7 @@ export function vaneLines(s: GameState, ev: StoryEvent): string[] {
   ];
 }
 
-export type LetterKind = 'intro' | 'cleared' | 'foreclosed';
+export type LetterKind = 'intro' | 'cleared' | 'foreclosed' | 'charter';
 
 export function letterText(s: GameState, kind: LetterKind): { title: string; body: string; sign: string } {
   const name = s.player.name;
@@ -160,8 +160,23 @@ export function letterText(s: GameState, kind: LetterKind): { title: string; bod
         `"${TOTAL_DEBT}g, settled in full. ${LENDER} hereby releases all claim on the premises known as The Gilded Gear. ` +
         `The deed is yours, ${name}."\n\n` +
         `He tips his hat on the way out. The little bell over the door rings, and the shop is, at last, entirely ` +
-        `your own. The city is still full of forgeries to catch and relics to find: the doors stay open as long as you like.`,
+        `your own.\n\nUnder the door that evening: a second envelope, sealed with a brass cog. The Brasswrights' Guild ` +
+        `has heard of you. Earn seven Guild Seals, proving yourself at the counter, in the Undercroft and at the Fair, ` +
+        `and they will grant The Gilded Gear a Guild Charter. (See the Guild Charter in the evening ledger.)`,
       sign: `Settled on day ${s.day}  ·  Reputation ${s.reputation}`,
+    };
+  }
+  if (kind === 'charter') {
+    return {
+      title: 'The Guild Charter',
+      body:
+        `The whole Brasswrights' Guild seems to have squeezed into the shop: aprons, goggles, and one very old dwarf ` +
+        `holding a scroll tied with copper wire.\n\n` +
+        `"By the vote of the Guild, The Gilded Gear is granted its Charter, and ${name} the title of Guildmaster. ` +
+        `Your mark shall be honoured in every market from the docks to the Aether Spire."\n\n` +
+        `They hang the charter behind the counter, next to an old portrait of ${BENEFACTOR}. You could swear she's smiling. ` +
+        `The bell over the door rings: another customer, another curio. The shop is open as long as you like.`,
+      sign: `Granted on day ${s.day}  ·  Reputation ${s.reputation}  ·  ${s.gold}g in the strongbox`,
     };
   }
   return {

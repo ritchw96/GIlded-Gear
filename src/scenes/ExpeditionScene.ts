@@ -756,6 +756,7 @@ export class ExpeditionScene extends Phaser.Scene {
     }
     s.gold += scrap;
     s.expeditions.delves++;
+    if (outcome === 'victory') s.stats.wardens++;
     s.expeditions.deepest = Math.max(s.expeditions.deepest, r.depth + 1);
     save(s);
 

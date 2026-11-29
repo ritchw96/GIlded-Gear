@@ -79,7 +79,7 @@ Working title. Living document: update as decisions change.
    - **Android (Capacitor):** `npm run android` builds, syncs and opens Android Studio (needs Android Studio + JDK to produce an APK/AAB). Locked to landscape.
    - **iOS (Capacitor):** on a Mac with Xcode, run `npx cap add ios` once, then `npm run ios`.
 8. ✅ Story, tuning and polish (v0.6):
-   - **Story hook** (`src/game/story.ts`, `LetterScene`): you inherit the shop from Great-Aunt Hesper along with her debt to the Cogwright Lending House. Mr. Silas Vane collects instalments on the evenings of days 7, 14, 21, 28 and 35 (500 / 1200 / 2400 / 4000 / 6000g). A missed instalment rolls into the next with 25% interest and costs reputation; a second miss (or missing the last) means foreclosure and a game-over letter. Paying in full wins the deed and the game carries on debt-free. Vane visits the shop the morning after each instalment; the HUD and the day summary show what is due.
+   - **Story hook** (`src/game/story.ts`, `LetterScene`): you inherit the shop from Great-Aunt Hesper along with her debt to the Cogwright Lending House. Mr. Silas Vane collects instalments on the evenings of days 7, 14, 21, 28 and 35 (300 / 1200 / 2400 / 4000 / 6000g). A missed instalment rolls into the next with 25% interest and costs reputation; a second miss (or missing the last) means foreclosure and a game-over letter. Paying in full wins the deed and the game carries on debt-free. Vane visits the shop the morning after each instalment; the HUD and the day summary show what is due.
    - **Nights out cost you**: after a delve or a raid the shop opens late (3 fewer customers next day).
    - **Tutorial** (`CoachScene`): the first day is guided by notes from Hesper's shop manual with arrows at the right controls. Three scripted customers: an honest seller (inspect, haggle), a con artist with a forgery (spot it, turn them away), and a buyer (quote, take a counter). Skippable at any point.
    - **New inspection tools** (shop upgrades): the Aether Tuning Fork (strike the piece; plated base metal thunks instead of ringing) and the Gear Gauge (counts escapement teeth on watches, songbirds and compasses against the maker's pattern). Some rare forgeries are now *master forgeries* that pass every basic test and only these tools catch.
@@ -87,7 +87,14 @@ Working title. Living document: update as decisions change.
    - **Balance** (`npm run sim -- <days> <runs>`): a headless simulation plays the economy with several player strategies and prints gold over time, debt-clearing and foreclosure rates. Current targets: a sharp player who delves clears the debt ~80% of the time, a casual one ~30%, and shop-only play almost never, so the night modes matter. Shop upgrades are cheaper and upkeep per improvement dropped to 3g, so upgrades pay for themselves; relics are a little less valuable.
    - **Shipping**: `.github/workflows/pages.yml` publishes the web build to GitHub Pages on every push (one-time setup: Settings → Pages → Source: GitHub Actions). `.github/workflows/android.yml` builds a debug APK on demand (Actions tab → Build Android APK → Run workflow) or attaches it to a GitHub release when you push a `v*` tag. Building locally needs JDK 21 and the Android SDK.
 
+9. ✅ Second act, settings and shipping (v0.7):
+   - **The Guild Charter** (`src/game/charter.ts`, `CharterScene`): after the debt is paid, the Brasswrights' Guild offers a charter for seven Guild Seals: 80 reputation, a 1,000g single sale, 15 forgeries turned away, the Vault Warden, the Brass Behemoth, 12 levels of shop improvements, and 8,000g in the strongbox. Seals are awarded at closing time with a 200g stipend each; all seven bring the Guildmaster letter. Progress is shown from the evening ledger.
+   - **Settings** (`SettingsScene`, from the title and closing-time screens): music and effects volume, mute, screen shake, fullscreen, replay the tutorial, erase the save. Audio prefs live in `src/audio/engine.ts`, device prefs in `src/game/settings.ts`.
+   - **Faster loading**: Phaser and Three.js are separate long-cached chunks; Raid, Expedition and the Fair are loaded on demand (`src/modes/`) and prefetched when the game is idle; fonts ship Latin subsets only. First-load game code is ~136 KB, and the build shrank from 3.4 MB to 2.5 MB.
+   - **Playtest fixes**: an automated nine-day play-through of the real scenes found the first instalment too steep for players who spend on stock (now 300g); audio levels were measured and evened out (quieter gavel, fork and door bell; raid music down, Undercroft music up).
+   - **Release builds**: the Android workflow also produces a release-signed APK and an AAB when signing secrets are configured. See `RELEASING.md`.
+
 ## Open Questions
 - Monetisation (premium vs. free).
-- What comes after the debt: a second act (a rival shop? a guild charter?) or a score/leaderboard for endless play.
-- A release-signed Android build (needs a keystore) and store listings.
+- After the Charter: a rival shop, seasonal events, or a score for endless play.
+- Store listings (icons, screenshots, descriptions) and a privacy policy for the Play Store.

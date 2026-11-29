@@ -10,9 +10,12 @@ import { shelfCapacity, upkeep } from '../game/upgrades';
 import { COLLECTOR, debtDue, LATE_INTEREST, nextInstalment } from '../game/story';
 import { HEIGHT, INK, INK_FAINT, INK_SOFT, WIDTH } from '../theme';
 import { Button } from '../ui/Button';
-import { head, txt } from '../ui/text';
+import { floatText, head, txt } from '../ui/text';
 import { setupCamera } from './camera';
-import { soundToggle } from '../ui/soundToggle';
+import { awardSeals, charterOpen, OBJECTIVES, SEAL_STIPEND } from '../game/charter';
+import { sfx } from '../audio/sfx';
+import { ensureMode, isMode } from '../modes';
+import { settingsLink, soundToggle } from '../ui/soundToggle';
 
 /** The ledger row for the inherited debt. */
 function debtRow(s: GameState): [string, string, string?] {
@@ -22,7 +25,7 @@ function debtRow(s: GameState): [string, string, string?] {
   return ['Next instalment', `${n.amount}g on day ${n.day} (${n.day - s.day} days)`];
 }
 
-type Dest = 'Shop' | 'Raid' | 'Workshop' | 'Upgrades' | 'Expedition' | 'Auction';
+type Dest = 'Shop' | 'Raid' | 'Workshop' | 'Upgrades' | 'Expedition' | 'Auction' | 'Charter';
 
 /** Closing time: the day's ledger, plus the evening's choices. */
 export class SummaryScene extends Phaser.Scene {
@@ -34,6 +37,9 @@ export class SummaryScene extends Phaser.Scene {
     playMusic('shop');
     const s = this.registry.get('state') as GameState;
     const L = s.log;
+    // Guild Seals earned today (the second act) pay their stipend before the ledger is drawn.
+    const fresh = charterOpen(s) ? awardSeals(s) : [];
+    if (fresh.length) save(s);
     setupCamera(this);
     this.add.rectangle(0, 0, WIDTH, HEIGHT, 0x000000, 0.6).setOrigin(0);
 
@@ -82,7 +88,7 @@ export class SummaryScene extends Phaser.Scene {
           ? 'A sale at the Fair could cover it.'
           : `What's missing rolls over with ${Math.round(LATE_INTEREST * 100)}% interest; miss two and you lose the shop.`)
         : `${COLLECTOR} calls tonight for ${due}g. Your strongbox can cover it.`
-      : 'Upkeep (rent, lamp oil, wages) and any instalment are paid when the night ends.';
+      : nextInstalment(s) ? 'Upkeep (rent, lamp oil, wages) and any instalment are paid when the night ends.' : 'Upkeep (rent, lamp oil, wages) is paid when the night ends.';
     txt(this, lx + lw / 2, y + 518, footer, 15, short > 0 ? '#9a2a18' : INK_FAINT, { fontStyle: 'italic', align: 'center', wordWrap: { width: lw } }).setOrigin(0.5, 0);
 
     // Divider between the ledger and the evening plans
@@ -92,7 +98,14 @@ export class SummaryScene extends Phaser.Scene {
     const go = (scene: Dest) => {
       save(s);
       this.cameras.main.fadeOut(400, 0, 0, 0);
-      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(scene));
+      // Night modes are downloaded on first use (usually prefetched already); fetch during the fade.
+      const ready = isMode(scene) ? ensureMode(this.game, scene) : Promise.resolve();
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        ready.then(() => this.scene.start(scene), () => {
+          this.cameras.main.fadeIn(300, 0, 0, 0);
+          txt(this, WIDTH / 2, HEIGHT - 16, 'Could not load that mode. Check your connection and try again.', 16, '#ffb08a').setOrigin(0.5, 1);
+        });
+      });
     };
     const cx = x + 865, bw = 330;
     head(this, cx, y + 52, 'This Evening', 26, '#5a3610').setOrigin(0.5);
@@ -123,7 +136,18 @@ export class SummaryScene extends Phaser.Scene {
         go('Shop');
       },
     }));
+    if (charterOpen(s)) {
+      fresh.forEach((o, i) => this.time.delayedCall(700 + i * 1400, () => {
+        floatText(this, WIDTH / 2, 300, `Guild Seal earned: ${o.name}  +${SEAL_STIPEND}g`, '#ffe08a', 26);
+        sfx('fanfare');
+      }));
+      this.add.existing(new Button(this, lx + lw / 2, y + h - 52, {
+        w: 300, h: 44, size: 16, label: s.charter.granted ? 'Guild Charter (granted)' : `Guild Charter (${s.charter.seals.length}/${OBJECTIVES.length} seals)`,
+        onClick: () => go('Charter'),
+      }));
+    }
     soundToggle(this, x + w - 30, y + h + 22, '#e8d8b0');
+    settingsLink(this, x + 30, y + h + 22, '#e8d8b0');
     this.cameras.main.fadeIn(500, 0, 0, 0);
   }
 }

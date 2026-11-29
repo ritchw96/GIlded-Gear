@@ -184,7 +184,7 @@ const MOODS: Record<Mood, MoodDef> = {
         v.pad(s.chord.tones.map((tn) => root + 12 + tn), s.t, s.stepDur * 6, 0.025, 700);
       }
       const m = s.melody[s.i];
-      if (m !== null) v.box(m, s.t, 1.8, 0.12);
+      if (m !== null) v.box(m, s.t, 1.8, 0.16);
     },
   },
   // Slow, dark and sparse for the Undercroft.
@@ -192,10 +192,10 @@ const MOODS: Record<Mood, MoodDef> = {
     bpm: 58, beats: 4, sub: 2, key: 50, scale: [0, 2, 3, 5, 7, 9, 10], progression: [i_, i_, VI, VII, i_, iv, VI, VII],
     step(v, s) {
       const root = s.key - 12 + s.chord.root;
-      if (s.i === 0) v.pad([root, root + 7, root + 12 + s.chord.tones[1]], s.t, s.stepDur * 8.5, 0.05, 500);
+      if (s.i === 0) v.pad([root, root + 7, root + 12 + s.chord.tones[1]], s.t, s.stepDur * 8.5, 0.075, 500);
       if (s.i === 0 || s.i === 5) v.pluck(root - 12, s.t, 1.6, 0.16, 'sine', 300);
       const m = s.melody[s.i];
-      if (m !== null && Math.random() < 0.55) v.box(m + 12, s.t, 2.6, 0.08);
+      if (m !== null && Math.random() < 0.55) v.box(m + 12, s.t, 2.6, 0.12);
     },
   },
   // Driving and percussive for the horde.
@@ -203,8 +203,8 @@ const MOODS: Record<Mood, MoodDef> = {
     bpm: 140, beats: 4, sub: 2, key: 52, scale: MIN, progression: [i_, i_, VI, VII, i_, i_, iv, V],
     step(v, s) {
       const root = s.key - 24 + s.chord.root;
-      v.pluck(root + (s.i % 2 ? 12 : 0), s.t, s.stepDur * 0.9, 0.16, 'sawtooth', 900);
-      if (s.i === 0 || s.i === 4) v.kick(s.t, 0.45);
+      v.pluck(root + (s.i % 2 ? 12 : 0), s.t, s.stepDur * 0.9, 0.1, 'sawtooth', 900);
+      if (s.i === 0 || s.i === 4) v.kick(s.t, 0.32);
       if (s.i === 2 || s.i === 6) v.snare(s.t, 0.16);
       v.hat(s.t, s.i % 2 ? 0.03 : 0.05);
       const m = s.melody[s.i];

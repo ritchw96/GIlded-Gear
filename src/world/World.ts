@@ -6,9 +6,9 @@ import {
 import type { Look } from '../game/customers';
 import type { Item } from '../game/items';
 import { Actor } from './actor';
-import { RaidWorld } from '../raid/RaidWorld';
-import { ExpeditionWorld } from '../expedition/ExpeditionWorld';
-import { AuctionWorld } from '../market/AuctionWorld';
+import type { RaidWorld } from '../raid/RaidWorld';
+import type { ExpeditionWorld } from '../expedition/ExpeditionWorld';
+import type { AuctionWorld } from '../market/AuctionWorld';
 import { Inspector } from './Inspector';
 import { ICON, itemIcon } from './sprites';
 import {
@@ -36,12 +36,13 @@ export class World {
   readonly renderer: THREE.WebGLRenderer;
   /** The close-up 3D appraisal stage, rendered instead of the shop while active. */
   readonly inspector: Inspector;
+  // The night modes are loaded on demand (src/modes) and attached here; their scenes only run once attached.
   /** Raid Mode arena, rendered instead of the shop while a raid runs. */
-  readonly raid: RaidWorld;
+  raid!: RaidWorld;
   /** Expedition Mode dungeon, rendered instead of the shop during a delve. */
-  readonly delve: ExpeditionWorld;
+  delve!: ExpeditionWorld;
   /** Market Events auction hall. */
-  readonly auction: AuctionWorld;
+  auction!: AuctionWorld;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.1, 60);
   private readonly composer: EffectComposer;
@@ -88,9 +89,6 @@ export class World {
     ));
 
     this.inspector = new Inspector(this.renderer);
-    this.raid = new RaidWorld(this.renderer);
-    this.delve = new ExpeditionWorld(this.renderer);
-    this.auction = new AuctionWorld(this.renderer);
     this.buildLights();
     this.buildRoom();
     this.buildProps();
@@ -298,24 +296,30 @@ export class World {
     this.camera.setViewOffset(w, h, w * 0.14, 0, w, h);
     this.camera.updateProjectionMatrix();
     this.inspector.setSize(w, h);
-    this.raid.setSize(w, h);
-    this.delve.setSize(w, h);
-    this.auction.setSize(w, h);
+    this.raid?.setSize(w, h);
+    this.delve?.setSize(w, h);
+    this.auction?.setSize(w, h);
+  }
+
+  /** Plugs in a night mode's 3D world once its bundle has loaded. */
+  attach<K extends 'raid' | 'delve' | 'auction'>(slot: K, mode: World[K]): void {
+    (this as unknown as Record<K, World[K]>)[slot] = mode;
+    mode.setSize(this.size.w, this.size.h);
   }
 
   frame(dtMs: number): void {
     const dt = Math.min(0.1, dtMs / 1000);
-    if (this.auction.active) {
+    if (this.auction?.active) {
       this.auction.update(dt);
       this.auction.render(dt);
       return;
     }
-    if (this.delve.active) {
+    if (this.delve?.active) {
       this.delve.update(dt);
       this.delve.render(dt);
       return;
     }
-    if (this.raid.active) {
+    if (this.raid?.active) {
       this.raid.update(dt);
       this.raid.render(dt);
       return;

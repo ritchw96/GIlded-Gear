@@ -48,7 +48,7 @@ export class LetterScene extends Phaser.Scene {
 
     // A wax seal in the corner
     const seal = ensureTexture(this, `seal-${this.kind}`, 120, 120, (c) => {
-      const col = this.kind === 'foreclosed' ? 0x5a1a1a : this.kind === 'cleared' ? 0x2f6a32 : 0x9a2a18;
+      const col = this.kind === 'foreclosed' ? 0x5a1a1a : this.kind === 'cleared' ? 0x2f6a32 : this.kind === 'charter' ? 0x8a6a10 : 0x9a2a18;
       c.fillStyle = radial(c, 52, 50, 50, [[0, '#' + (col + 0x303030).toString(16)], [1, '#' + col.toString(16).padStart(6, '0')]]);
       c.beginPath();
       for (let i = 0; i <= 24; i++) {
@@ -81,7 +81,7 @@ export class LetterScene extends Phaser.Scene {
       sfx('doom');
     } else {
       sheet.add(new Button(this, WIDTH / 2, by, {
-        w: 320, h: 56, size: 19, variant: this.kind === 'cleared' ? 'green' : undefined,
+        w: 320, h: 56, size: 19, variant: this.kind === 'cleared' || this.kind === 'charter' ? 'green' : undefined,
         label: this.kind === 'intro' ? 'Open the Shop' : 'Back to Business',
         onClick: () => {
           if (this.kind === 'intro') s.story.introSeen = true;
@@ -90,7 +90,7 @@ export class LetterScene extends Phaser.Scene {
           done('Shop');
         },
       }));
-      sfx(this.kind === 'cleared' ? 'fanfare' : 'paper');
+      sfx(this.kind === 'cleared' || this.kind === 'charter' ? 'fanfare' : 'paper');
     }
 
     this.tweens.add({ targets: sheet, alpha: 1, y: 0, duration: 700, ease: 'Cubic.easeOut' });

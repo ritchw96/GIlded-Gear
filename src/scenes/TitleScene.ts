@@ -7,7 +7,7 @@ import { FONT_TITLE, HEIGHT, WIDTH } from '../theme';
 import { Button } from '../ui/Button';
 import { txt } from '../ui/text';
 import { setupCamera } from './camera';
-import { soundToggle } from '../ui/soundToggle';
+import { settingsLink, soundToggle } from '../ui/soundToggle';
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -88,8 +88,9 @@ export class TitleScene extends Phaser.Scene {
       }));
     }
 
-    txt(this, WIDTH / 2, HEIGHT - 26, 'Prototype v0.6', 15, '#8a7458').setOrigin(0.5);
+    txt(this, WIDTH / 2, HEIGHT - 26, 'Prototype v0.7', 15, '#8a7458').setOrigin(0.5);
     soundToggle(this, WIDTH - 30, HEIGHT - 26);
+    settingsLink(this, 30, HEIGHT - 26);
     this.cameras.main.fadeIn(600, 0, 0, 0);
   }
 }

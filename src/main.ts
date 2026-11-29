@@ -1,27 +1,28 @@
 import Phaser from 'phaser';
-import '@fontsource/cinzel/600.css';
-import '@fontsource/cinzel/700.css';
-import '@fontsource/cinzel-decorative/700.css';
-import '@fontsource/eb-garamond/400.css';
-import '@fontsource/eb-garamond/400-italic.css';
-import '@fontsource/eb-garamond/600.css';
+// Latin subsets only: all the game's text is English, and the other alphabets would ship dozens of unused files.
+import '@fontsource/cinzel/latin-600.css';
+import '@fontsource/cinzel/latin-700.css';
+import '@fontsource/cinzel-decorative/latin-700.css';
+import '@fontsource/eb-garamond/latin-400.css';
+import '@fontsource/eb-garamond/latin-400-italic.css';
+import '@fontsource/eb-garamond/latin-600.css';
 import { BootScene } from './scenes/BootScene';
 import { CreatorScene } from './scenes/CreatorScene';
 import { GalleryScene } from './scenes/GalleryScene';
 import { InspectScene } from './scenes/InspectScene';
-import { RaidScene } from './scenes/RaidScene';
 import { ShopScene } from './scenes/ShopScene';
 import { SummaryScene } from './scenes/SummaryScene';
 import { TitleScene } from './scenes/TitleScene';
 import { WorkshopScene } from './scenes/WorkshopScene';
 import { UpgradesScene } from './scenes/UpgradesScene';
-import { ExpeditionScene } from './scenes/ExpeditionScene';
-import { AuctionScene } from './scenes/AuctionScene';
 import { LetterScene } from './scenes/LetterScene';
 import { CoachScene } from './scenes/CoachScene';
+import { SettingsScene } from './scenes/SettingsScene';
+import { CharterScene } from './scenes/CharterScene';
 import { HEIGHT, WIDTH, ZOOM } from './theme';
 import { setWorld } from './world';
 import { initAudio } from './audio/engine';
+import { prefetchModes } from './modes';
 import { World } from './world/World';
 
 async function loadFonts(): Promise<void> {
@@ -49,13 +50,16 @@ loadFonts().then(() => {
       autoCenter: Phaser.Scale.CENTER_BOTH,
       width: WIDTH * ZOOM,
       height: HEIGHT * ZOOM,
+      // Fullscreen must take the 3D world canvas along with the UI.
+      fullscreenTarget: document.documentElement,
     },
     input: { activePointers: 2 },
-    scene: [BootScene, TitleScene, CreatorScene, ShopScene, InspectScene, RaidScene, SummaryScene, WorkshopScene, UpgradesScene, ExpeditionScene, AuctionScene, LetterScene, GalleryScene, CoachScene],
+    scene: [BootScene, TitleScene, CreatorScene, ShopScene, InspectScene, SummaryScene, WorkshopScene, UpgradesScene, LetterScene, GalleryScene, CoachScene, SettingsScene, CharterScene],
   });
 
   const sync = () => world.setRect(game.canvas.getBoundingClientRect());
   game.events.once(Phaser.Core.Events.READY, sync);
+  game.events.once(Phaser.Core.Events.READY, () => prefetchModes(game));
   game.scale.on(Phaser.Scale.Events.RESIZE, () => requestAnimationFrame(sync));
   window.addEventListener('resize', () => setTimeout(sync, 60));
   let stepDelta = 16;

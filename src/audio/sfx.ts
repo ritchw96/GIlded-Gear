@@ -90,35 +90,35 @@ export function sfx(name: SfxName): void {
       metal(t, 3200, 0.5, 0.1, 0.12);
       break;
     case 'bell':
-      metal(t, 1320, 1.1, 0.16);
-      metal(t, 1320, 0.9, 0.1, 0.16);
+      metal(t, 1320, 1.1, 0.1);
+      metal(t, 1320, 0.9, 0.06, 0.16);
       break;
     case 'paper':
       noise(t, { dur: 0.22, freq: 2500, q: 0.6, vol: 0.12, to: 5000 });
       noise(t, { at: 0.12, dur: 0.18, freq: 3500, q: 0.6, vol: 0.08 });
       break;
     case 'error':
-      tone(t, { type: 'square', freq: 220, dur: 0.16, vol: 0.08 });
-      tone(t, { type: 'square', freq: 185, dur: 0.24, vol: 0.08, at: 0.12 });
+      tone(t, { type: 'square', freq: 220, dur: 0.16, vol: 0.11 });
+      tone(t, { type: 'square', freq: 185, dur: 0.24, vol: 0.11, at: 0.12 });
       break;
     case 'good':
       [72, 76, 79].forEach((m, i) => tone(t, { type: 'triangle', freq: midiHz(m), dur: 0.3, vol: 0.14, at: i * 0.07 }));
       break;
     case 'ring':
-      tone(t, { freq: 880, dur: 2.4, vol: 0.22, attack: 0.002 });
+      tone(t, { freq: 880, dur: 2.4, vol: 0.13, attack: 0.002 });
       tone(t, { freq: 880 * 2.003, dur: 1.2, vol: 0.05 });
-      tone(t, { freq: 883, dur: 2.4, vol: 0.1 });
+      tone(t, { freq: 883, dur: 2.4, vol: 0.06 });
       break;
     case 'thunk':
-      tone(t, { type: 'triangle', freq: 180, to: 90, dur: 0.18, vol: 0.35 });
+      tone(t, { type: 'triangle', freq: 180, to: 90, dur: 0.18, vol: 0.22 });
       noise(t, { dur: 0.1, freq: 600, q: 1.5, vol: 0.25 });
       break;
     case 'tick':
       for (let i = 0; i < 8; i++) noise(t, { at: i * 0.16, dur: 0.025, freq: 4200, q: 4, vol: 0.18 });
       break;
     case 'gavel':
-      tone(t, { type: 'triangle', freq: 140, to: 70, dur: 0.25, vol: 0.5 });
-      noise(t, { dur: 0.08, freq: 1200, q: 1, vol: 0.4 });
+      tone(t, { type: 'triangle', freq: 140, to: 70, dur: 0.25, vol: 0.28 });
+      noise(t, { dur: 0.08, freq: 1200, q: 1, vol: 0.24 });
       break;
     case 'bid':
       tone(t, { type: 'triangle', freq: 660, dur: 0.08, vol: 0.1 });
@@ -153,7 +153,7 @@ export function sfx(name: SfxName): void {
       tone(t, { type: 'square', freq: 900, to: 300, dur: 0.08, vol: 0.08 });
       break;
     case 'trap':
-      noise(t, { dur: 0.4, freq: 1500, q: 0.5, vol: 0.35, to: 200 });
+      noise(t, { dur: 0.4, freq: 1500, q: 0.5, vol: 0.25, to: 200 });
       metal(t, 300, 0.4, 0.15);
       break;
     case 'drink':
@@ -169,7 +169,7 @@ export function sfx(name: SfxName): void {
       [67, 72, 76, 79, 84].forEach((m, i) => tone(t, { type: 'square', freq: midiHz(m), dur: 0.16, vol: 0.06, at: i * 0.06 }));
       break;
     case 'pickup':
-      tone(t, { type: 'triangle', freq: 1200, to: 1800, dur: 0.06, vol: 0.06 });
+      tone(t, { type: 'triangle', freq: 1200, to: 1800, dur: 0.06, vol: 0.09 });
       break;
     case 'boss':
       tone(t, { type: 'sawtooth', freq: 55, dur: 2.2, vol: 0.2, attack: 0.3 });

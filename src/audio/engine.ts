@@ -7,9 +7,15 @@
 const PREFS_KEY = 'gilded-gear-audio';
 
 interface Prefs {
-  music: boolean;
-  sfx: boolean;
+  /** Volumes, 0..1. */
+  music: number;
+  sfx: number;
+  muted: boolean;
 }
+
+const MUSIC_BASE = 0.4;
+const SFX_BASE = 0.875;
+const DEFAULTS: Prefs = { music: 0.8, sfx: 0.8, muted: false };
 
 let ctx: AudioContext | null = null;
 let master: GainNode;
@@ -21,12 +27,18 @@ const listeners = new Set<() => void>();
 
 function loadPrefs(): Prefs {
   try {
-    const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Prefs>;
-    return { music: p.music ?? true, sfx: p.sfx ?? true };
+    const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Record<string, unknown>;
+    // Older saves stored on/off switches.
+    if (typeof p.music === 'boolean') return { ...DEFAULTS, muted: !p.music && !p.sfx };
+    const num = (v: unknown, d: number) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : d);
+    return { music: num(p.music, DEFAULTS.music), sfx: num(p.sfx, DEFAULTS.sfx), muted: p.muted === true };
   } catch {
-    return { music: true, sfx: true };
+    return { ...DEFAULTS };
   }
 }
+
+const musicLevel = () => (prefs.muted ? 0 : prefs.music * MUSIC_BASE);
+const sfxLevel = () => (prefs.muted ? 0 : prefs.sfx * SFX_BASE);
 
 function savePrefs(): void {
   try {
@@ -58,10 +70,10 @@ function create(): void {
   comp.ratio.value = 4;
   master.connect(comp).connect(ctx.destination);
   musicBus = ctx.createGain();
-  musicBus.gain.value = prefs.music ? 0.32 : 0;
+  musicBus.gain.value = musicLevel();
   musicBus.connect(master);
   sfxBus = ctx.createGain();
-  sfxBus.gain.value = prefs.sfx ? 0.7 : 0;
+  sfxBus.gain.value = sfxLevel();
   sfxBus.connect(master);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
   const d = noiseBuf.getChannelData(0);
@@ -100,15 +112,14 @@ export function setPrefs(p: Partial<Prefs>): void {
   savePrefs();
   if (!ctx) return;
   const t = ctx.currentTime;
-  musicBus.gain.setTargetAtTime(prefs.music ? 0.32 : 0, t, 0.1);
-  sfxBus.gain.setTargetAtTime(prefs.sfx ? 0.7 : 0, t, 0.05);
+  musicBus.gain.setTargetAtTime(musicLevel(), t, 0.1);
+  sfxBus.gain.setTargetAtTime(sfxLevel(), t, 0.05);
 }
 
-/** Mutes everything if anything is on, otherwise turns everything back on. */
+/** Mutes or unmutes everything. Returns true if sound is now on. */
 export function toggleAll(): boolean {
-  const on = !(prefs.music || prefs.sfx);
-  setPrefs({ music: on, sfx: on });
-  return on;
+  setPrefs({ muted: !prefs.muted });
+  return !prefs.muted;
 }
 
 export const midiHz = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);

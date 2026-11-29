@@ -6,6 +6,7 @@ import type { KitLevels } from './expedition';
 import { customersPerDay, upkeep, type ShopUpgrades } from './upgrades';
 import { clamp } from './rng';
 import { collectDebt, freshStory, type StoryState } from './story';
+import type { CharterState, LifetimeStats } from './charter';
 
 const SAVE_KEY = 'gilded-gear-save-v1';
 
@@ -62,6 +63,9 @@ export interface GameState {
   story: StoryState;
   /** Tutorial progress: false until the guided first day is finished or skipped. */
   tutorialDone: boolean;
+  /** The Guild Charter (the second act, after the debt). */
+  charter: CharterState;
+  stats: LifetimeStats;
   /** True the day after a night out: the shop opens late with fewer customers. */
   lateStart?: boolean;
 }
@@ -77,6 +81,7 @@ export function newGame(): GameState {
     materials: {}, raids: { fought: 0, won: 0 }, gear: {}, upgrades: {}, kit: {},
     expeditions: { delves: 0, deepest: 0 }, fairs: { attended: 0, best: 0, lastDay: 0 },
     story: freshStory(), tutorialDone: false,
+    charter: { seals: [], granted: false }, stats: { bestSale: 0, fakesTurned: 0, wardens: 0 },
   };
 }
 
@@ -123,6 +128,8 @@ export function load(): GameState | null {
     // Saves from before the debt existed: well-established shops start debt-free.
     s.story ??= { ...freshStory(), introSeen: s.day > 1, cleared: s.day > 6 };
     s.tutorialDone ??= true;
+    s.charter ??= { seals: [], granted: false };
+    s.stats ??= { bestSale: s.fairs.best, fakesTurned: 0, wardens: 0 };
     return s;
   } catch {
     return null;

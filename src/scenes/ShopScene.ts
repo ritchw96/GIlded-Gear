@@ -18,6 +18,7 @@ import { fitWidth, floatText, head, txt } from '../ui/text';
 import { world } from '../world';
 import { buyerBonus, buyerChanceBonus, customersPerDay, extraPatience, hasApprentice, shelfCapacity, tools, upgradeLevel } from '../game/upgrades';
 import { setupCamera } from './camera';
+import { recordSale } from '../game/charter';
 import { COLLECTOR, LENDER, nextInstalment, VANE_LOOK, vaneLines, type StoryEvent } from '../game/story';
 import type { CoachNote, CoachScene } from './CoachScene';
 import { Button } from '../ui/Button';
@@ -52,7 +53,7 @@ export class ShopScene extends Phaser.Scene {
     // Story beats that take over the whole screen: the inheritance letter, paying off the debt, foreclosure.
     const story = this.state.story;
     const ev = story.event;
-    if (!story.introSeen || ev?.kind === 'cleared' || ev?.kind === 'foreclosed') {
+    if (!story.introSeen || ev?.kind === 'cleared' || ev?.kind === 'foreclosed' || ev?.kind === 'charter') {
       this.scene.start('Letter', { kind: !story.introSeen ? 'intro' : ev!.kind });
       return;
     }
@@ -91,7 +92,8 @@ export class ShopScene extends Phaser.Scene {
     });
 
     // The guided first day.
-    if (!this.state.tutorialDone && (this.state.day > 1 || this.state.customerIndex > 0)) this.state.tutorialDone = true;
+    // It starts with the first customer of a day (day 1, or any later day after Replay in Settings).
+    if (!this.state.tutorialDone && this.state.customerIndex > 0) this.state.tutorialDone = true;
     this.tutorial = !this.state.tutorialDone;
     if (this.tutorial) this.scene.launch('Coach', { onSkip: () => this.endTutorial() });
     else if (this.scene.isActive('Coach')) this.scene.stop('Coach');
@@ -388,6 +390,7 @@ export class ShopScene extends Phaser.Scene {
     if (exposed) {
       this.dialog.say(c.name, say(c.personality === 'conartist' ? 'caught' : 'shocked'));
       this.state.log.fakesSpotted++;
+      this.state.stats.fakesTurned++;
       floatText(this, FLOAT_X, FLOAT_Y, 'Forgery avoided!', '#b8f08a');
       sfx('good');
       this.coach({ x: 520, y: 250, text: 'Well caught. Con artists are bolder when your reputation is low; honest dealing keeps them away.' });
@@ -465,6 +468,7 @@ export class ShopScene extends Phaser.Scene {
     s.inventory = s.inventory.filter((i) => i.id !== item.id);
     s.log.sold++;
     s.log.earned += price;
+    recordSale(s, price);
     changeRep(s, item.isFake ? -2 : 1);
     this.hud.set(s, price);
     const profit = price - (item.paid ?? 0);
