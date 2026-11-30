@@ -4,7 +4,7 @@ import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
 import type { Customer } from '../game/customers';
 import { CHECKS, catalogRange, conditionLabel, estimateValue, type CheckId, type Item } from '../game/items';
 import { clamp, niceStep } from '../game/rng';
-import { INK, INK_FAINT, INK_SOFT, RARITY } from '../theme';
+import { INK, INK_FAINT, INK_SOFT, RARITY, rarityTag, tint } from '../theme';
 import { Button } from './Button';
 import { askNumber } from './numberEntry';
 import { fitWidth, head, readable, txt } from './text';
@@ -128,7 +128,7 @@ export class Ledger extends Phaser.GameObjects.Container {
 
   private header(item: Item, extraLine: string, extraColor = INK_SOFT): void {
     fitWidth(this.h(L, 30, item.name, 21, RARITY[item.rarity].ink), TEXT_W);
-    this.t(L, 60, `${RARITY[item.rarity].name}  ·  ${conditionLabel(item.condition)} condition (${Math.round(item.condition * 100)}%)`, 17, INK_SOFT, { fontStyle: 'italic' });
+    this.t(L, 60, `${rarityTag(item.rarity)}  ·  ${conditionLabel(item.condition)} condition (${Math.round(item.condition * 100)}%)`, 17, INK_SOFT, { fontStyle: 'italic' });
     fitWidth(this.t(L, 83, extraLine, 18, extraColor, extraColor === INK_SOFT ? {} : { fontStyle: '600' }), TEXT_W);
     const [lo, hi] = catalogRange(item);
     this.t(L, 106, `Price guide (mint):  ${lo}–${hi}g`, 18, INK, { fontStyle: '600' });
@@ -142,6 +142,8 @@ export class Ledger extends Phaser.GameObjects.Container {
     this.amountText = this.t(LEDGER_W / 2, y, '', 29, INK, { fontStyle: '600' }).setOrigin(0.5);
     // Tap the amount to type an exact figure (much quicker than − and + on a phone).
     this.amountText.setInteractive({ hitArea: new Phaser.Geom.Rectangle(-10, -12, 90, 56), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+    // Keys and controllers use − and + instead.
+    this.amountText.setData('nonav', true);
     this.amountText.on('pointerup', () => askNumber(this.amount, this.maxAmount, (v) => this.setAmount(v)));
     this.t(LEDGER_W / 2, y + 24, 'tap to type', 12, INK_FAINT, { fontStyle: 'italic' }).setOrigin(0.5, 0);
     this.b(LEDGER_W - L - 84, y, 52, 42, `+${small}`, () => this.adjust(small), undefined, 15);
@@ -224,7 +226,7 @@ export class Ledger extends Phaser.GameObjects.Container {
     if (!t) return;
     const label = CHECKS.find((x) => x.id === check)!.label;
     t.setText(`${res.ok ? '✔' : '✘'} ${label}: ${this.compact ? res.short : res.text}`);
-    t.setColor(res.ok ? GOOD : BAD);
+    t.setColor(tint(res.ok ? GOOD : BAD));
     t.setFontStyle(res.ok ? '' : '600');
   }
 

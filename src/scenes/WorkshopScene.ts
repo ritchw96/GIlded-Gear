@@ -10,7 +10,7 @@ import { load, newGame, save, type GameState } from '../game/state';
 import { shelfCapacity } from '../game/upgrades';
 import { KIT } from '../game/expedition';
 import { GEAR, RECIPES, WORKSHOP_MAKER, canAfford, craft, craftBlock, upgradeIn, type Cost } from '../game/workshop';
-import { GOLD_TEXT, HEIGHT, INK, INK_FAINT, INK_SOFT, RARITY, WIDTH } from '../theme';
+import { GOLD_TEXT, HEIGHT, INK, INK_FAINT, INK_SOFT, RARITY, rarityTag, WIDTH } from '../theme';
 import { Button } from '../ui/Button';
 import { floatText, head, txt } from '../ui/text';
 import { setupCamera } from './camera';
@@ -142,7 +142,7 @@ export class WorkshopScene extends Phaser.Scene {
       icon.setPosition(PX + 80, y + 4);
       this.body.add(icon);
       this.body.add(head(this, PX + 130, y - 22, r.name, 18, RARITY[r.rarity].ink));
-      this.body.add(txt(this, PX + 130, y + 2, `${RARITY[r.rarity].name} · ${r.blurb}`, 15, INK_SOFT, { fontStyle: 'italic', wordWrap: { width: 480 } }));
+      this.body.add(txt(this, PX + 130, y + 2, `${rarityTag(r.rarity)} · ${r.blurb}`, 15, INK_SOFT, { fontStyle: 'italic', wordWrap: { width: 480 } }));
       this.costs(PX + 650, y, r.cost);
       const block = craftBlock(this.state, r);
       const b = new Button(this, PX + PW - 120, y, {

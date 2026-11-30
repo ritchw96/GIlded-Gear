@@ -1,7 +1,7 @@
 {
   "name": "steampunk-pawn-shop",
   "private": true,
-  "version": "0.10.0",
+  "version": "0.11.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -52,10 +52,14 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
-      "public/icons/**/*"
+      "public/icons/**/*",
+      "!node_modules/**/*"
     ],
     "win": {
-      "target": "nsis",
+      "target": [
+        "nsis",
+        "portable"
+      ],
       "icon": "public/icons/icon-512.png"
     },
     "mac": {
@@ -68,7 +72,11 @@
       "category": "Game",
       "icon": "public/icons/icon-512.png"
     },
+    "portable": {
+      "artifactName": "The-Gilded-Gear-${version}-portable.${ext}"
+    },
     "nsis": {
+      "artifactName": "The-Gilded-Gear-${version}-setup.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }

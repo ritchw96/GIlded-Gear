@@ -25,7 +25,7 @@ export class DialogBox extends Phaser.GameObjects.Container {
     });
     this.add([bg, this.nameplate, this.nameText, this.bodyText]);
     this.setSize(DIALOG_W, DIALOG_H).setDepth(20).setAlpha(0);
-    this.setInteractive();
+    this.setInteractive().setData('nonav', true);
     this.on('pointerup', () => this.finishTyping());
     scene.add.existing(this);
   }

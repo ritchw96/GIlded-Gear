@@ -1,3 +1,4 @@
+import { colourSafe } from '../theme';
 import Phaser from 'phaser';
 import { seeded } from '../game/rng';
 import {
@@ -116,9 +117,12 @@ const FACES: Record<ButtonVariant, [number, string][]> = {
   green: [[0, '#7ab27a'], [0.5, '#3e7048'], [1, '#22422a']],
   red: [[0, '#d0705a'], [0.5, '#8e3224'], [1, '#521810']],
 };
+/** The colour-blind palette's stand-in for green. */
+const BLUE: [number, string][] = [[0, '#86b4e8'], [0.5, '#2f62a0'], [1, '#183660']];
 
 export function buttonTexture(scene: Phaser.Scene, variant: ButtonVariant, w: number, h: number, state: ButtonState): string {
-  return ensureTexture(scene, `btn-${variant}-${w}x${h}-${state}`, w + BTN_PAD * 2, h + BTN_PAD * 2, (ctx) => {
+  const blue = variant === 'green' && colourSafe();
+  return ensureTexture(scene, `btn-${blue ? 'blue' : variant}-${w}x${h}-${state}`, w + BTN_PAD * 2, h + BTN_PAD * 2, (ctx) => {
     ctx.translate(BTN_PAD, BTN_PAD);
     const r = Math.min(10, h * 0.3);
     const dy = state === 'down' ? 1.5 : 0;
@@ -129,7 +133,7 @@ export function buttonTexture(scene: Phaser.Scene, variant: ButtonVariant, w: nu
     ctx.fillStyle = linear(ctx, 0, dy, 0, dy + h, [[0, '#f6d880'], [0.5, '#9a6a1e'], [1, '#3e280a']]);
     ctx.fill();
     roundRect(ctx, 2.5, dy + 2.5, w - 5, h - 5, r - 2);
-    ctx.fillStyle = linear(ctx, 0, dy + 2, 0, dy + h - 2, FACES[variant]);
+    ctx.fillStyle = linear(ctx, 0, dy + 2, 0, dy + h - 2, blue ? BLUE : FACES[variant]);
     ctx.fill();
     if (variant !== 'brass') grain(ctx, 2, dy + 2, w - 4, h - 4, 0.08);
     if (state !== 'idle') {
@@ -345,4 +349,75 @@ export function dividerTexture(scene: Phaser.Scene, w: number): string {
     ctx.closePath();
     ctx.fill();
   });
+}
+
+// ------------------------------------------------------------------ trophies
+
+const CUPS: Record<number, [string, string, string]> = {
+  0: ['rgba(120,90,50,0.22)', 'rgba(120,90,50,0.22)', 'rgba(120,90,50,0.4)'],
+  1: ['#e0a070', '#8a4a20', '#3a1c08'], 2: ['#f4f4f0', '#8a909a', '#34383e'], 3: ['#fff0a0', '#c08a18', '#5a3a04'],
+};
+
+/** A trophy: bronze is a cog, silver a shield, gold a cup. Tier 0 is an empty place for one. */
+export function paintTrophy(ctx: CanvasRenderingContext2D, tier: number, size: number): void {
+  const [hi, lo, line] = CUPS[tier];
+  const k = size / 48;
+  ctx.save();
+  ctx.scale(k, k);
+  ctx.fillStyle = tier ? linear(ctx, 10, 4, 38, 44, [[0, hi], [1, lo]]) : hi;
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (tier <= 1) {
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2, r = i % 2 ? 14 : 18;
+      ctx.lineTo(24 + Math.cos(a) * r, 22 + Math.sin(a) * r);
+    }
+  } else if (tier === 2) {
+    ctx.moveTo(8, 6);
+    ctx.lineTo(40, 6);
+    ctx.lineTo(40, 22);
+    ctx.quadraticCurveTo(38, 34, 24, 41);
+    ctx.quadraticCurveTo(10, 34, 8, 22);
+  } else {
+    ctx.moveTo(10, 4);
+    ctx.lineTo(38, 4);
+    ctx.quadraticCurveTo(38, 24, 27, 28);
+    ctx.lineTo(27, 36);
+    ctx.lineTo(35, 36);
+    ctx.lineTo(35, 43);
+    ctx.lineTo(13, 43);
+    ctx.lineTo(13, 36);
+    ctx.lineTo(21, 36);
+    ctx.lineTo(21, 28);
+    ctx.quadraticCurveTo(10, 24, 10, 4);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  if (tier === 3) {
+    ctx.beginPath();
+    ctx.arc(8, 13, 6, Math.PI * 0.5, Math.PI * 1.5);
+    ctx.moveTo(40, 7);
+    ctx.arc(40, 13, 6, Math.PI * 1.5, Math.PI * 0.5);
+    ctx.stroke();
+  }
+  if (tier === 1) {
+    ctx.beginPath();
+    ctx.arc(24, 22, 5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  if (tier === 2) {
+    ctx.beginPath();
+    ctx.moveTo(24, 10);
+    ctx.lineTo(24, 34);
+    ctx.moveTo(12, 18);
+    ctx.lineTo(36, 18);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function trophyTexture(scene: Phaser.Scene, tier: number): string {
+  return ensureTexture(scene, `trophy-${tier}`, 48, 48, (c) => paintTrophy(c, tier, 48));
 }

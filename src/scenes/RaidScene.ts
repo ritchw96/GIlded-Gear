@@ -12,6 +12,7 @@ import { GOLD_TEXT, HEIGHT, INK, INK_SOFT, WIDTH } from '../theme';
 import { Button } from '../ui/Button';
 import { floatText, head, txt } from '../ui/text';
 import { world } from '../world';
+import { PAD, padMove } from '../ui/pad';
 import { setupCamera } from './camera';
 
 const SHADOW = { offsetX: 0, offsetY: 2, color: '#000', blur: 4, fill: true };
@@ -176,6 +177,12 @@ export class RaidScene extends Phaser.Scene {
     kb.on('keydown-ESC', () => this.pause());
     kb.on('keydown-P', () => this.pause());
 
+    // The stick moves you; menus are only navigated while a panel is open.
+    this.data.set('nav', 'modal');
+    const onPad = (b: number) => { if (b === PAD.START) this.pause(); };
+    this.game.events.on('pad', onPad);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off('pad', onPad));
+
     this.input.addPointer(1);
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.length || this.modal || this.stick) return;
@@ -200,6 +207,8 @@ export class RaidScene extends Phaser.Scene {
     if (k.D.isDown || k.RIGHT.isDown) x += 1;
     if (k.W.isDown || k.UP.isDown) y += 1;
     if (k.S.isDown || k.DOWN.isDown) y -= 1;
+    const m = padMove();
+    if (m.x || m.y) ({ x, y } = m);
     if (this.stick) {
       const p = this.input.manager.pointers.find((q) => q.id === this.stick!.id);
       if (p) {
@@ -237,7 +246,7 @@ export class RaidScene extends Phaser.Scene {
   private showIntro(): void {
     const t = head(this, WIDTH / 2, 250, 'The Foundry Ruins', 40, GOLD_TEXT, { stroke: '#1a0e06', strokeThickness: 8, shadow: SHADOW }).setOrigin(0.5).setDepth(70);
     const s = txt(this, WIDTH / 2, 300, 'Survive the horde. Collect what they drop. Something big comes at the end.', 20, '#f0e2c0', { fontStyle: 'italic', shadow: SHADOW }).setOrigin(0.5).setDepth(70);
-    const h = txt(this, WIDTH / 2, 335, 'Move with WASD / arrow keys, or drag anywhere on a touch screen. Weapons fire on their own.', 16, '#d8c49a', { shadow: SHADOW }).setOrigin(0.5).setDepth(70);
+    const h = txt(this, WIDTH / 2, 335, 'Move with WASD, the arrow keys or a stick, or drag anywhere on a touch screen. Weapons fire on their own.', 16, '#d8c49a', { shadow: SHADOW }).setOrigin(0.5).setDepth(70);
     this.tweens.add({ targets: [t, s, h], alpha: 0, delay: 3800, duration: 800, onComplete: () => [t, s, h].forEach((o) => o.destroy()) });
   }
 
@@ -351,7 +360,10 @@ export class RaidScene extends Phaser.Scene {
     const s = this.state;
     addMaterials(s.materials, kept);
     s.raids.fought++;
-    if (victory) s.raids.won++;
+    if (victory) {
+      s.raids.won++;
+      if (this.tier > 0) s.stats.tierWins++;
+    }
     startNextDay(s, { late: true });
     save(s);
     this.cameras.main.fadeOut(500, 0, 0, 0);

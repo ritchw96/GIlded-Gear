@@ -38,6 +38,18 @@ export interface LifetimeStats {
   bestSale: number;
   fakesTurned: number;
   wardens: number;
+  /** Everything ever taken in sales, in the shop and at the Fair. */
+  earned: number;
+  sold: number;
+  commissions: number;
+  /** Thieves from the Wanted board caught. */
+  wanted: number;
+  /** Raids and delves won at Perilous or Deadly. */
+  tierWins: number;
+}
+
+export function freshStats(): LifetimeStats {
+  return { bestSale: 0, fakesTurned: 0, wardens: 0, earned: 0, sold: 0, commissions: 0, wanted: 0, tierWins: 0 };
 }
 
 export function charterOpen(s: GameState): boolean {
@@ -46,6 +58,8 @@ export function charterOpen(s: GameState): boolean {
 
 export function recordSale(s: GameState, price: number): void {
   s.stats.bestSale = Math.max(s.stats.bestSale, price);
+  s.stats.earned += price;
+  s.stats.sold++;
 }
 
 /**

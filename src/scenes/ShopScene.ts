@@ -10,7 +10,7 @@ import { buyerRespond, sellerRespond, type HaggleResult } from '../game/haggle';
 import { CHECKS, checkResult, checksFor, estimateValue, generateItem, isSuspect, ITEM_TYPES, type CheckId, type Item } from '../game/items';
 import { chance, pick } from '../game/rng';
 import { changeRep, LATE_START_PENALTY, load, newGame, save, type GameState } from '../game/state';
-import { INK, INK_FAINT, INK_SOFT, RARITY } from '../theme';
+import { INK, INK_FAINT, INK_SOFT, RARITY, rarityTag } from '../theme';
 import { DialogBox } from '../ui/DialogBox';
 import { Hud } from '../ui/Hud';
 import { Ledger } from '../ui/Ledger';
@@ -27,6 +27,10 @@ import type { CoachNote, CoachScene } from './CoachScene';
 import { hint } from '../ui/hints';
 import { activeEvent, EVENTS, eventBuyerMult, eventCustomers, eventSellerMult, extraForgerChance, fogThieves, NEWSBOY, NEWSBOY_LOOK, watchRewardMult } from '../game/events';
 import { Button } from '../ui/Button';
+import { PAD } from '../ui/pad';
+import { celebrate } from '../ui/toast';
+import { trophies } from '../game/feats';
+import { TROPHY_SLOTS } from '../world/World';
 import type { InspectData } from './InspectScene';
 
 // The appraisal card (a close-up of the item on the counter), bottom-left.
@@ -46,6 +50,7 @@ export class ShopScene extends Phaser.Scene {
   private tutorial = false;
   /** A commission being offered by the regular at the counter. */
   private offer?: Request;
+  private browseAt = -1;
 
   constructor() {
     super('Shop');
@@ -60,7 +65,7 @@ export class ShopScene extends Phaser.Scene {
     // Story beats that take over the whole screen: the inheritance letter, paying off the debt, foreclosure.
     const story = this.state.story;
     const ev = story.event;
-    if (!story.introSeen || ev?.kind === 'cleared' || ev?.kind === 'foreclosed' || ev?.kind === 'charter') {
+    if (!story.introSeen || ev?.kind === 'cleared' || ev?.kind === 'foreclosed' || ev?.kind === 'charter' || ev?.kind === 'grand') {
       this.scene.start('Letter', { kind: !story.introSeen ? 'intro' : ev!.kind });
       return;
     }
@@ -73,6 +78,7 @@ export class ShopScene extends Phaser.Scene {
     w.setLampLevel(upgradeLevel(this.state, 'lamps'));
     w.setKeeper(this.state.player.look);
     w.setStock(this.state.inventory);
+    w.setTrophies(trophies(this.state, TROPHY_SLOTS));
     w.clearCounterItem();
 
     this.card = this.add.container(CARD_X, CARD_Y).setAlpha(0);
@@ -98,6 +104,22 @@ export class ShopScene extends Phaser.Scene {
       if (item) this.showTooltip(item, p.worldX, p.worldY);
     });
 
+    // Keyboard (I) and controller (Y): look through the stock one piece at a time; Escape or B puts it down.
+    this.browseAt = -1;
+    const onPad = (b: number) => { if (b === PAD.Y) this.browseStock(); };
+    const onBack = (ask: { handled: boolean }) => {
+      if (!this.tooltip) return;
+      ask.handled = true;
+      this.closeTooltip();
+    };
+    this.input.keyboard?.on('keydown-I', () => this.browseStock());
+    this.game.events.on('pad', onPad);
+    this.game.events.on('nav-back', onBack);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off('pad', onPad);
+      this.game.events.off('nav-back', onBack);
+    });
+
     // The guided first day.
     // It starts with the first customer of a day (day 1, or any later day after Replay in Settings).
     if (!this.state.tutorialDone && this.state.customerIndex > 0) this.state.tutorialDone = true;
@@ -106,7 +128,10 @@ export class ShopScene extends Phaser.Scene {
     else if (this.scene.isActive('Coach')) this.scene.stop('Coach');
 
     this.cameras.main.fadeIn(500, 0, 0, 0);
-    this.time.delayedCall(700, () => this.morning(ev));
+    this.time.delayedCall(700, () => {
+      this.celebrate();
+      this.morning(ev);
+    });
   }
 
   /** Morning callers before the first customer: Mr. Vane after an instalment, constables, then the newsboy. */
@@ -661,6 +686,7 @@ export class ShopScene extends Phaser.Scene {
     if (c.requestId) {
       s.requests = s.requests.filter((r) => r.id !== c.requestId);
       changeRep(s, 3);
+      s.stats.commissions++;
       this.time.delayedCall(900, () => floatText(this, FLOAT_X, FLOAT_Y - 50, 'Commission complete!  +3 rep', '#ffe08a', 24));
     }
     gainXp(s, XP.sale(price));
@@ -719,6 +745,7 @@ export class ShopScene extends Phaser.Scene {
       this.dialog.hide();
       this.ledger.idle(pick(TIPS));
       this.hud.set(this.state);
+      this.celebrate();
       save(this.state);
       world().customerLeave(() => {
         if (!this.scene.isActive()) return;
@@ -742,6 +769,26 @@ export class ShopScene extends Phaser.Scene {
     this.tweens.add({ targets: ring, scale: 1.3, alpha: 0, duration: 550, onComplete: () => ring.destroy() });
   }
 
+  /** Achievements: a plaque for each new one, and its trophy on the shelves. */
+  private celebrate(): void {
+    if (celebrate(this, this.state).length) {
+      save(this.state);
+      world().setTrophies(trophies(this.state, TROPHY_SLOTS));
+    }
+  }
+
+  private browseStock(): void {
+    const inv = this.state.inventory;
+    if (!inv.length || !this.input.enabled || !this.scene.isActive()) return;
+    this.browseAt = (this.browseAt + 1) % inv.length;
+    this.showTooltip(inv[this.browseAt], 430, 420);
+  }
+
+  private closeTooltip(): void {
+    this.tooltip?.destroy();
+    this.tooltip = undefined;
+  }
+
   private showTooltip(item: Item, x: number, y: number): void {
     this.tooltip?.destroy();
     const w = 300, h = 172;
@@ -749,7 +796,7 @@ export class ShopScene extends Phaser.Scene {
     const c = this.add.container(tx, ty).setDepth(100);
     c.add(this.add.image(-PANEL_PAD, -PANEL_PAD, parchmentPanel(this, w, h)).setOrigin(0).setScale(1 / RES));
     c.add(fitWidth(head(this, 28, 26, item.name, 17, RARITY[item.rarity].ink), w - 56));
-    c.add(txt(this, 28, 52, `${RARITY[item.rarity].name} · ${Math.round(item.condition * 100)}% condition`, 16, INK_SOFT, { fontStyle: 'italic' }));
+    c.add(txt(this, 28, 52, `${rarityTag(item.rarity)} · ${Math.round(item.condition * 100)}% condition`, 16, INK_SOFT, { fontStyle: 'italic' }));
     c.add(txt(this, 28, 76, `Paid ${item.paid ?? '?'}g  ·  Est. value ~${estimateValue(item)}g`, 16, INK));
     const notes = CHECKS.filter((ch) => ['mark', 'weight', 'craft'].includes(ch.id) || item.known[ch.id] !== undefined).map((ch) => {
       const k = item.known[ch.id];

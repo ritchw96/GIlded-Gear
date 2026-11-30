@@ -3,8 +3,9 @@ import { RES } from '../art/canvas';
 import { PANEL_PAD, parchmentPanel } from '../art/uiArt';
 import { ITEM_TYPES, gearTeeth, type CheckId, type Item } from '../game/items';
 import { sfx } from '../audio/sfx';
-import { GOLD_TEXT, INK, INK_SOFT, RARITY } from '../theme';
-import { Button } from '../ui/Button';
+import { GOLD_TEXT, INK, INK_SOFT, rarityTag, tint, WIDTH } from '../theme';
+import { PAD, pad } from '../ui/pad';
+import { Button, TOUCH } from '../ui/Button';
 import { floatText, head, txt } from '../ui/text';
 import { world } from '../world';
 import { hallmarkCanvas } from '../world/models';
@@ -23,11 +24,18 @@ export interface InspectData {
 type Tool = 'rotate' | 'loupe' | 'lamp';
 
 const VIEW_X = 435;
-const HINTS: Record<Tool, string> = {
-  rotate: 'Drag to turn the piece over. Scroll or pinch to look closer.',
-  loupe: 'Loupe: find the maker\'s hallmark and tap it to read the engraving.',
-  lamp: 'Aether lamp: hidden guild sigils glow on true work. Crude casting seams glow red.',
-};
+/** What to do with each tool, in terms of what the player is holding. */
+function hintFor(t: Tool): string {
+  const p = pad().connected;
+  const look = p ? 'X' : 'F';
+  if (t === 'rotate') {
+    if (TOUCH && !p) return 'Drag to turn the piece over. Pinch to look closer.';
+    return p ? 'Right stick turns the piece over. Triggers look closer.' : 'Drag (or WASD) to turn the piece over. Scroll (or Q and E) to look closer.';
+  }
+  const key = TOUCH && !p ? '' : ` (or press ${look})`;
+  if (t === 'loupe') return `Loupe: find the maker's hallmark and tap it${key} to read it.`;
+  return `Aether lamp: tap${key} the glow. Guild sigils mark true work; red casting seams, fakes.`;
+}
 
 function clientPoint(p: Phaser.Input.Pointer): { x: number; y: number } {
   const ev = p.event as MouseEvent | TouchEvent;
@@ -47,6 +55,7 @@ export class InspectScene extends Phaser.Scene {
   private drag?: { x: number; y: number; sx: number; sy: number; moved: boolean };
   private pinch?: number;
   private closing = false;
+  private keys!: Record<string, Phaser.Input.Keyboard.Key>;
 
   constructor() {
     super('Inspect');
@@ -71,7 +80,7 @@ export class InspectScene extends Phaser.Scene {
     head(this, VIEW_X, 92, item.name, 26, GOLD_TEXT, {
       stroke: '#1a0e06', strokeThickness: 6, shadow: { offsetX: 0, offsetY: 2, color: '#000', blur: 6, fill: true },
     }).setOrigin(0.5);
-    txt(this, VIEW_X, 124, `${RARITY[item.rarity].name} · claimed maker: ${item.maker}`, 18, '#e8d8b0', {
+    txt(this, VIEW_X, 124, `${rarityTag(item.rarity)} · claimed maker: ${item.maker}`, 18, '#e8d8b0', {
       fontStyle: 'italic', shadow: { offsetX: 0, offsetY: 1, color: '#000', blur: 4, fill: true },
     }).setOrigin(0.5);
     this.hint = txt(this, VIEW_X, 560, '', 18, '#f0e2c0', {
@@ -110,7 +119,7 @@ export class InspectScene extends Phaser.Scene {
   private setTool(t: Tool): void {
     this.tool = t;
     world().inspector.setLamp(t === 'lamp');
-    this.hint.setText(HINTS[t]);
+    this.hint.setText(hintFor(t));
     const b = this.tools.get(t)!;
     this.marker.clear();
     this.marker.fillStyle(t === 'lamp' ? 0x9a70ff : 0xffc870, 0.35);
@@ -120,6 +129,20 @@ export class InspectScene extends Phaser.Scene {
 
   private bindInput(): void {
     const insp = world().inspector;
+    this.keys = this.input.keyboard!.addKeys('W,A,S,D,Q,E,F') as Record<string, Phaser.Input.Keyboard.Key>;
+    this.input.keyboard!.on('keydown-F', () => this.examine());
+    const onPad = (b: number) => { if (b === PAD.X) this.examine(); };
+    const onBack = (ask: { handled: boolean }) => {
+      if (!this.popup) return;
+      ask.handled = true;
+      this.closePopup();
+    };
+    this.game.events.on('pad', onPad);
+    this.game.events.on('nav-back', onBack);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.game.events.off('pad', onPad);
+      this.game.events.off('nav-back', onBack);
+    });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (this.popup) {
         this.closePopup();
@@ -159,25 +182,58 @@ export class InspectScene extends Phaser.Scene {
     this.input.on('wheel', (_p: Phaser.Input.Pointer, _o: unknown, _dx: number, dy: number) => insp.zoom(dy * 0.0012));
   }
 
+  /** Keyboard and controller: turn with WASD or the right stick, zoom with Q/E or the triggers. */
+  update(_t: number, dt: number): void {
+    if (this.closing || this.popup) return;
+    const k = this.keys, p = pad();
+    const x = (k.D.isDown ? 1 : 0) - (k.A.isDown ? 1 : 0) + p.rx, y = (k.S.isDown ? 1 : 0) - (k.W.isDown ? 1 : 0) + p.ry;
+    if (x || y) world().inspector.rotate(x * dt * 0.0028, y * dt * 0.0028);
+    const z = (k.Q.isDown || p.down[PAD.LT] ? 1 : 0) - (k.E.isDown || p.down[PAD.RT] ? 1 : 0);
+    if (z) world().inspector.zoom(z * dt * 0.0012);
+  }
+
+  /** Examines whatever the loupe or lamp can see from this side, without needing to point at it exactly. */
+  private examine(): void {
+    if (this.closing) return;
+    if (this.popup) return this.closePopup();
+    if (this.tool === 'rotate') return this.setTool('loupe');
+    const r = this.game.canvas.getBoundingClientRect(), k = r.width / WIDTH;
+    const want = this.tool === 'loupe' ? 'hallmark' : 'sigil';
+    const at = (x: number, y: number) => ({ x: r.left + x * k, y: r.top + y * k });
+    let seen: string | null = null;
+    for (let d = 0; d <= 250 && seen !== want; d += 14) {
+      const n = Math.max(1, Math.round(d / 2.5));
+      for (let i = 0; i < n && seen !== want; i++) {
+        const a = (i / n) * Math.PI * 2, c = at(VIEW_X + Math.cos(a) * d, 340 + Math.sin(a) * d);
+        seen = world().inspector.pick(c.x, c.y) ?? seen;
+      }
+    }
+    this.found(seen === want ? want : seen ? 'body' : null, VIEW_X, 330);
+  }
+
   private tap(p: Phaser.Input.Pointer): void {
-    if (this.tool === 'rotate') return;
     const pt = clientPoint(p);
-    const hit = world().inspector.pick(pt.x, pt.y);
+    this.found(world().inspector.pick(pt.x, pt.y), p.worldX, p.worldY);
+  }
+
+  /** The loupe or lamp has been held over something. */
+  private found(hit: string | null, fx: number, fy: number): void {
+    if (this.tool === 'rotate') return;
     if (this.tool === 'loupe') {
       if (hit === 'hallmark') {
         world().inspector.focus('hallmark');
         if (this.reveal('mark')) this.showHallmark();
       } else if (hit) {
-        floatText(this, p.worldX, p.worldY - 30, 'No mark here. Keep looking.', '#f0e2c0', 18);
+        floatText(this, fx, fy - 30, 'No mark here. Keep looking.', '#f0e2c0', 18);
       }
     } else if (this.tool === 'lamp') {
       if (hit === 'sigil') {
         world().inspector.focus('sigil');
         const genuine = !this.job.item.badChecks.includes('craft');
-        floatText(this, p.worldX, p.worldY - 30, genuine ? 'A guild sigil, true work!' : 'Crude casting seams!', genuine ? '#a8f0ff' : '#ff9a7a', 20);
+        floatText(this, fx, fy - 30, genuine ? 'A guild sigil, true work!' : 'Crude casting seams!', genuine ? '#a8f0ff' : '#ff9a7a', 20);
         this.reveal('craft');
       } else if (hit) {
-        floatText(this, p.worldX, p.worldY - 30, 'Nothing glows here.', '#c8b8ff', 18);
+        floatText(this, fx, fy - 30, 'Nothing glows here.', '#c8b8ff', 18);
       }
     }
   }
@@ -344,9 +400,9 @@ export class InspectScene extends Phaser.Scene {
         onComplete: () => {
           count.setText(String(counted));
           const ok = counted === spec;
-          count.setColor(ok ? '#2f5e24' : '#9a2a18');
+          count.setColor(tint(ok ? '#2f5e24' : '#9a2a18'));
           verdict.setText(`${item.maker} cut ${spec} teeth.${ok ? '' : ' This is wrong!'}`);
-          verdict.setColor(ok ? '#2f5e24' : '#9a2a18');
+          verdict.setColor(tint(ok ? '#2f5e24' : '#9a2a18'));
           this.reveal('gears');
         },
       });

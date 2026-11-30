@@ -5,6 +5,7 @@ import {
 } from 'postprocessing';
 import type { Look } from '../game/customers';
 import type { Item } from '../game/items';
+import { paintTrophy } from '../art/uiArt';
 import { Actor } from './actor';
 import type { RaidWorld } from '../raid/RaidWorld';
 import type { ExpeditionWorld } from '../expedition/ExpeditionWorld';
@@ -32,6 +33,9 @@ interface Tween {
 }
 
 /** The HD-2D shop: a lit 3D diorama with pixel-art characters and items. */
+/** How many trophies fit along the window sill. */
+export const TROPHY_SLOTS = 7;
+
 export class World {
   readonly renderer: THREE.WebGLRenderer;
   /** The close-up 3D appraisal stage, rendered instead of the shop while active. */
@@ -53,6 +57,8 @@ export class World {
   private readonly slots: THREE.Vector3[] = [];
   private readonly slotScale: number[] = [];
   private shelfCap = 12;
+  private trophyMeshes: THREE.Mesh[] = [];
+  private trophyKey = '';
   private readonly billboards = new Set<THREE.Object3D>();
   private readonly spinners: [THREE.Object3D, number][] = [];
   private readonly lamps: { light: THREE.PointLight; base: number; phase: number }[] = [];
@@ -506,6 +512,30 @@ export class World {
       }
       m.position.copy(slot);
       m.scale.setScalar(this.slotScale[i] ?? 1);
+    });
+  }
+
+  /** Trophies (1 bronze, 2 silver, 3 gold) along the window sill, finest in the middle. */
+  setTrophies(tiers: number[]): void {
+    const key = tiers.join('');
+    if (key === this.trophyKey) return;
+    this.trophyKey = key;
+    for (const m of this.trophyMeshes) this.removeMesh(m);
+    this.trophyMeshes = tiers.slice(0, TROPHY_SLOTS).map((tier, i) => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 24;
+      paintTrophy(c.getContext('2d')!, tier, 24);
+      const tex = pixelTexture(c);
+      const mat = new THREE.MeshStandardMaterial({
+        map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.4, metalness: 0.4, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.35,
+      });
+      const geo = new THREE.PlaneGeometry(0.34, 0.34);
+      geo.translate(0, 0.155, 0);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(0.35 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.27, 1.16, BACK_Z + 0.2);
+      m.castShadow = true;
+      this.scene.add(m);
+      return m;
     });
   }
 

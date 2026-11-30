@@ -32,11 +32,38 @@ export const INK_FAINT = '#8a7458';
 export const CREAM = '#f3e6c8';
 export const GOLD_TEXT = '#f0d58a';
 
-export const RARITY = [
-  { name: 'Common', glow: 0xd9cfb8, ink: '#5a4a35' },
-  { name: 'Uncommon', glow: 0x6fdc7f, ink: '#2f6a32' },
-  { name: 'Rare', glow: 0x5ab4ff, ink: '#21508f' },
-  { name: 'Legendary', glow: 0xffb347, ink: '#9a4f00' },
-] as const;
+/** Rarities. Each has its own mark as well as a colour, so it never takes colour vision to tell them apart. */
+export const RARITY: { name: string; mark: string; glow: number; ink: string }[] = [
+  { name: 'Common', mark: '●', glow: 0xd9cfb8, ink: '#5a4a35' },
+  { name: 'Uncommon', mark: '▲', glow: 0x6fdc7f, ink: '#2f6a32' },
+  { name: 'Rare', mark: '◆', glow: 0x5ab4ff, ink: '#21508f' },
+  { name: 'Legendary', mark: '★', glow: 0xffb347, ink: '#9a4f00' },
+];
+
+/** "◆ Rare" */
+export const rarityTag = (r: number): string => `${RARITY[r].mark} ${RARITY[r].name}`;
+
+const STANDARD = RARITY.map((r) => ({ glow: r.glow, ink: r.ink }));
+// Pale, sky blue, deep blue and amber differ in lightness as well as hue.
+const SAFE = [
+  { glow: 0xd9cfb8, ink: '#5a4a35' }, { glow: 0x7fd4ff, ink: '#1f6f9a' }, { glow: 0x4a6aff, ink: '#1c2f8a' }, { glow: 0xffb000, ink: '#8a4a00' },
+];
+/** Greens and reds that mean good and bad, as blues and ambers. */
+const SWAP: Record<string, string> = {
+  '#2f5e24': '#174f8f', '#b8f08a': '#8fd0ff',
+  '#9a2a18': '#8f4a00', '#8a2a18': '#8f4a00', '#a8301f': '#8f4a00', '#ffa08a': '#ffc24a', '#ff8a6a': '#ffc24a', '#ff9a7a': '#ffc24a',
+};
+let safe = false;
+
+/** Colour-blind palette: swaps the rarity colours and every good/bad green and red for blues and ambers. */
+export function setColourSafe(on: boolean): void {
+  safe = on;
+  RARITY.forEach((r, i) => Object.assign(r, (on ? SAFE : STANDARD)[i]));
+}
+
+export const colourSafe = (): boolean => safe;
+
+/** A text colour, adjusted for the colour-blind palette. */
+export const tint = (c: string): string => (safe ? SWAP[c] ?? c : c);
 
 export const hex = (n: number): string => '#' + n.toString(16).padStart(6, '0');

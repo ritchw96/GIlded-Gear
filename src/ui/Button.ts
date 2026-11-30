@@ -61,6 +61,18 @@ export class Button extends Phaser.GameObjects.Container {
     });
   }
 
+  get isEnabled(): boolean {
+    return this.enabled;
+  }
+
+  get text(): string {
+    return this.label.text;
+  }
+
+  get variant(): ButtonVariant {
+    return this.opts.variant ?? 'brass';
+  }
+
   setLabel(s: string): this {
     this.label.setText(s);
     this.fitLabel();

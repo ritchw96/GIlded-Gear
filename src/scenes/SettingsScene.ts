@@ -16,7 +16,7 @@ export interface SettingsData {
   from: string;
 }
 
-const W = 640, H = 680;
+const W = 640, H = 690;
 
 /** Volume, screen shake, fullscreen, replaying the tutorial and erasing the save. Opens over any scene. */
 export class SettingsScene extends Phaser.Scene {
@@ -41,7 +41,7 @@ export class SettingsScene extends Phaser.Scene {
     this.add.image(x - PANEL_PAD, y - PANEL_PAD, parchmentPanel(this, W, H)).setOrigin(0).setScale(1 / RES);
     head(this, WIDTH / 2, y + 46, 'Settings', 30, '#5a3610').setOrigin(0.5);
     this.body = this.add.container(0, 0);
-    this.add.existing(new Button(this, WIDTH / 2, y + H - 44, { w: 220, h: 48, label: 'Close', size: 18, variant: 'green', onClick: () => this.close() }));
+    this.add.existing(new Button(this, WIDTH / 2, y + H - 36, { w: 220, h: 44, label: 'Close', size: 18, variant: 'green', onClick: () => this.close() }));
     this.input.keyboard?.on('keydown-ESC', () => this.close());
     this.render();
   }
@@ -51,13 +51,13 @@ export class SettingsScene extends Phaser.Scene {
     const b = this.body;
     const x = (WIDTH - W) / 2, y = (HEIGHT - H) / 2;
     const lx = x + 50, rx = x + W - 50;
-    let ry = y + 104;
+    let ry = y + 100;
     const row = (label: string, hint?: string) => {
       b.add(txt(this, lx, hint ? ry - 8 : ry, label, 20, INK, { fontStyle: '600' }).setOrigin(0, 0.5));
       if (hint) b.add(txt(this, lx, ry + 14, hint, 14, INK_FAINT, { fontStyle: 'italic' }).setOrigin(0, 0.5));
-      b.add(this.add.graphics().lineStyle(1, 0x8a6a40, 0.2).lineBetween(lx, ry + 30, rx, ry + 30));
+      b.add(this.add.graphics().lineStyle(1, 0x8a6a40, 0.2).lineBetween(lx, ry + 26, rx, ry + 26));
       const at = ry;
-      ry += 54;
+      ry += 49;
       return at;
     };
 
@@ -98,6 +98,7 @@ export class SettingsScene extends Phaser.Scene {
     toggle('Mute everything', 'The M key does this too', audioPrefs().muted, () => setPrefs({ muted: !audioPrefs().muted }), 'Muted', 'Sound on');
     toggle('Screen shake', 'On hits, traps and scandals', settings().shake, () => setSettings({ shake: !settings().shake }));
     toggle('Larger text', 'For phones; applies from the next screen', settings().largeText, () => setSettings({ largeText: !settings().largeText }));
+    toggle('Colour-blind colours', 'Blues and ambers, not greens and reds; from the next screen', settings().colourSafe, () => setSettings({ colourSafe: !settings().colourSafe }));
     toggle('Shop manual tips', 'A note the first time something new turns up', settings().tips, () => setSettings({ tips: !settings().tips }));
     if (this.sys.game.device.fullscreen.available) {
       toggle('Fullscreen', 'Fills the whole screen', this.scale.isFullscreen, () => this.scale.toggleFullscreen());

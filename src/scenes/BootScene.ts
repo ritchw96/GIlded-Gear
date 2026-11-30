@@ -9,6 +9,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Keyboard and controller navigation, above every other scene.
+    this.scene.launch('Focus');
     const hash = import.meta.env.DEV ? location.hash : '';
     if (hash === '#summary') {
       this.registry.set('state', load() ?? newGame());

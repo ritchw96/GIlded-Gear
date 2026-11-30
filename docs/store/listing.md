@@ -37,7 +37,8 @@ Level up your shop to unlock new ventures, buy improvements, craft guaranteed-ge
 - 10 kinds of items, each with a fully 3D model to inspect
 - No ads, no in-app purchases, no accounts, no tracking
 - Plays offline; move your save between devices with a save code
-- Works with touch, mouse and keyboard
+- Works with touch, mouse, keyboard and game controllers
+- Colour-blind palette, larger text and optional screen shake
 
 ## Category and tags
 

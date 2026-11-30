@@ -6,7 +6,8 @@ import type { KitLevels } from './expedition';
 import { customersPerDay, upkeep, type ShopUpgrades } from './upgrades';
 import { clamp } from './rng';
 import { collectDebt, freshStory, type StoryState } from './story';
-import type { CharterState, LifetimeStats } from './charter';
+import { freshStats, type CharterState, type LifetimeStats } from './charter';
+import type { LegacyState } from './legacy';
 import { LEVEL_XP, type Progress } from './progression';
 import { eventCustomers, rollEvent, type ActiveEvent } from './events';
 import { expireRequests, freshExtras, postWanted, traceStolen, wantedOpen, type Extras } from './watch';
@@ -69,6 +70,12 @@ export interface GameState extends Extras {
   /** The Guild Charter (the second act, after the debt). */
   charter: CharterState;
   stats: LifetimeStats;
+  /** Guild ranks earned after the Charter (the third act). */
+  legacy: LegacyState;
+  /** How many times New Game+ has been started. */
+  plus: number;
+  /** Achievements earned (see src/game/feats.ts). */
+  feats: string[];
   /** Shop level experience (unlocks modes and improvements). */
   progress: Progress;
   /** The city event currently running, if any (see src/game/events.ts). */
@@ -90,7 +97,7 @@ export function newGame(): GameState {
     materials: {}, raids: { fought: 0, won: 0 }, gear: {}, upgrades: {}, kit: {},
     expeditions: { delves: 0, deepest: 0 }, fairs: { attended: 0, best: 0, lastDay: 0 },
     story: freshStory(), tutorialDone: false,
-    charter: { seals: [], granted: false }, stats: { bestSale: 0, fakesTurned: 0, wardens: 0 },
+    charter: { seals: [], granted: false }, stats: freshStats(), legacy: { rank: 0 }, plus: 0, feats: [],
     progress: { xp: 0, seenLevel: 1 }, hints: [],
     ...freshExtras(),
   };
@@ -154,7 +161,11 @@ function migrate(data: unknown): GameState | null {
     s.story ??= { ...freshStory(), introSeen: s.day > 1, cleared: s.day > 6 };
     s.tutorialDone ??= true;
     s.charter ??= { seals: [], granted: false };
-    s.stats ??= { bestSale: s.fairs.best, fakesTurned: 0, wardens: 0 };
+    // Saves from before lifetime takings were counted: what was paid to Vane and is still in hand was earned somehow.
+    s.stats = Object.assign(freshStats(), { bestSale: s.fairs.best, earned: s.story.totalPaid + s.gold }, s.stats);
+    s.legacy ??= { rank: 0 };
+    s.plus ??= 0;
+    s.feats ??= [];
     // Shops from before shop levels keep every mode they already had (level 4).
     s.progress ??= s.day > 1 ? { xp: LEVEL_XP[3], seenLevel: 4 } : { xp: 0, seenLevel: 1 };
     const ex = freshExtras();

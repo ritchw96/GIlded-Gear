@@ -116,7 +116,15 @@ Working title. Living document: update as decisions change.
    - **City events** (`src/game/events.ts`): from day 4, now and then something runs for 2-3 days, announced in the morning by Pip the Newsboy and shown in the top bar and on the Notice Board: a craze for one kind of item (+35%), the Collectors' Convention (Rare and Legendary +40%), the Festival of Gears (+3 customers a day), a forgers' ring (more fakes, double Watch rewards), a market slump (sellers -20%, buyers -15%) or a pea-souper fog (2 fewer customers, more pickpockets).
    - **Rules tests** (`tests/game.test.ts`, `npm test`): 28 tests for saving and loading (including old saves and save codes), the debt, nights out, shop levels and unlocks, forgeries and the inspection tools, the City Watch and the Wanted board, city events, haggling and the Guild Charter. They run on every push before the site is published.
 
+13. ✅ Third act, trophies, accessibility and controllers (v0.11):
+   - **Guild ranks** (`src/game/legacy.ts`, the Guild Ranks page of `CharterScene`): after the Charter, three ranks judged on the shop's whole history: Master Dealer (30,000g in sales, 3 commissions), Warden of the Market (45,000g, 3 wanted thieves, 16 improvement levels) and Grand Master Pawnbroker (60,000g, a Perilous or Deadly win, 100 reputation). One can be awarded each evening, with a stipend. The last brings the ending letter and a summary of the shop's history (`EndingScene`); play can carry on. In the sim the sales goals fall around days 32, 44 and 57.
+   - **New Game+** (from the Charter screen once the debt is cleared, or the ending): the debt is 25% heavier each time; you keep your shopkeeper, shop level, Guild seals and Charter, tips and trophies, and lose the rest. In the sim a sharp player clears NG+1 about 75% of the time and NG+2 about 40%.
+   - **Trophies** (`src/game/feats.ts`, `FeatsScene`): 28 achievements in bronze, silver and gold, kept in the save and on the device, so a foreclosure doesn't lose them. The best seven stand on the shop's window sill.
+   - **Colour-blind colours** (Settings): greens and reds become blues and ambers, with a safer set of rarity colours. Rarities now always carry a mark as well (● Common, ▲ Uncommon, ◆ Rare, ★ Legendary).
+   - **Keyboard and controllers** (`FocusScene`, `src/ui/pad.ts`): arrows, d-pad or stick move a brass frame over anything that can be tapped; Enter/A presses, Escape/B goes back. In inspection, WASD or the right stick turns the piece, Q/E or the triggers zoom, and F/X looks for the hallmark or sigil on the side facing you. I/Y looks through the stock. Raids use the left stick, with Start to pause.
+   - **Windows builds** (`.github/workflows/desktop.yml`): an installer and a portable .exe. See `RELEASING.md`.
+
 ## Open Questions
 - Monetisation (premium vs. free).
-- After the Charter: a rival shop, seasonal events, or a score for endless play.
+- After Grand Master: a rival shop, or seasonal events.
 - Store listings (icons, screenshots, descriptions) and a privacy policy for the Play Store.

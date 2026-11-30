@@ -12,6 +12,8 @@ import { Button } from '../ui/Button';
 import { floatText, head, txt } from '../ui/text';
 import { setupCamera } from './camera';
 import { awardSeals, charterOpen, OBJECTIVES, SEAL_STIPEND } from '../game/charter';
+import { awardRank } from '../game/legacy';
+import { celebrate } from '../ui/toast';
 import { wantedOpen } from '../game/watch';
 import { hint, hintSeen } from '../ui/hints';
 import { countMaterials } from '../game/materials';
@@ -34,7 +36,7 @@ function debtRow(s: GameState): [string, string, string?] {
   return ['Next instalment', `${n.amount}g on day ${n.day} (${n.day - s.day} days)`];
 }
 
-type Dest = 'Shop' | 'Raid' | 'Workshop' | 'Upgrades' | 'Expedition' | 'Auction' | 'Charter' | 'Notices';
+type Dest = 'Shop' | 'Raid' | 'Workshop' | 'Upgrades' | 'Expedition' | 'Auction' | 'Charter' | 'Notices' | 'Feats';
 
 /** Closing time: the day's ledger, plus the evening's choices. */
 export class SummaryScene extends Phaser.Scene {
@@ -48,7 +50,8 @@ export class SummaryScene extends Phaser.Scene {
     const L = s.log;
     // Guild Seals earned today (the second act) pay their stipend before the ledger is drawn.
     const fresh = charterOpen(s) ? awardSeals(s) : [];
-    if (fresh.length) save(s);
+    const ranked = awardRank(s);
+    if (fresh.length || ranked) save(s);
     setupCamera(this);
     this.add.rectangle(0, 0, WIDTH, HEIGHT, 0x000000, 0.6).setOrigin(0);
 
@@ -157,17 +160,24 @@ export class SummaryScene extends Phaser.Scene {
     }));
     // The Notice Board (Watch, commissions, Wanted), and the Guild Charter once the debt is paid.
     const charter = charterOpen(s);
+    const bx = lx + lw / 2, third = 186;
     const busy = s.requests.length ? ` (${s.requests.length})` : wantedOpen(s) ? ' (Wanted!)' : '';
-    this.add.existing(new Button(this, lx + lw / 2 + (charter ? -145 : 0), y + h - 52, {
-      w: charter ? 270 : 300, h: 44, size: 16, label: `Notice Board${busy}`, onClick: () => go('Notices'),
+    this.add.existing(new Button(this, bx + (charter ? -third : -100), y + h - 52, {
+      w: charter ? 180 : 190, h: 44, size: 15, label: `Notice Board${busy}`, onClick: () => go('Notices'),
     }));
+    this.add.existing(new Button(this, bx + (charter ? third : 100), y + h - 52, { w: charter ? 180 : 190, h: 44, size: 15, label: 'Trophies', onClick: () => go('Feats', { from: 'Summary' }) }));
+    if (celebrate(this, s).length) save(s);
+    if (ranked) this.time.delayedCall(900, () => {
+      floatText(this, WIDTH / 2, 260, `You are now a ${ranked.name}!  +${ranked.stipend}g`, '#ffe08a', 28);
+      sfx('fanfare');
+    });
     if (charter) {
       fresh.forEach((o, i) => this.time.delayedCall(700 + i * 1400, () => {
         floatText(this, WIDTH / 2, 300, `Guild Seal earned: ${o.name}  +${SEAL_STIPEND}g`, '#ffe08a', 26);
         sfx('fanfare');
       }));
-      this.add.existing(new Button(this, lx + lw / 2 + 145, y + h - 52, {
-        w: 270, h: 44, size: 15, label: s.charter.granted ? 'Guild Charter (granted)' : `Guild Charter (${s.charter.seals.length}/${OBJECTIVES.length} seals)`,
+      this.add.existing(new Button(this, bx, y + h - 52, {
+        w: 180, h: 44, size: 15, label: s.charter.granted ? 'Guild Ranks' : `Charter (${s.charter.seals.length}/${OBJECTIVES.length})`,
         onClick: () => go('Charter'),
       }));
     }

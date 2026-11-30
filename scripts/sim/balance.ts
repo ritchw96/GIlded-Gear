@@ -11,7 +11,9 @@ import { changeRep, newGame, startNextDay, type GameState } from '../../src/game
 import {
   buyerBonus, buyerChanceBonus, buyUpgrade, customersPerDay, extraPatience, hasApprentice, SHOP_UPGRADES, shelfCapacity, tools, upkeep,
 } from '../../src/game/upgrades';
-import { nextInstalment, DEBT_SCHEDULE } from '../../src/game/story';
+import { recordSale } from '../../src/game/charter';
+import { newGamePlus } from '../../src/game/legacy';
+import { nextInstalment, schedule } from '../../src/game/story';
 
 interface Strategy {
   name: string;
@@ -89,6 +91,7 @@ function buyer(s: GameState, st: Strategy, c: Customer): void {
     if (price) {
       if (item.isFake && chance(c.savvy)) { changeRep(s, -8); return; }
       s.gold += price;
+      recordSale(s, price);
       gainXp(s, XP.sale(price));
       s.inventory = s.inventory.filter((i) => i.id !== item.id);
       s.log.sold++;
@@ -112,6 +115,7 @@ function fair(s: GameState): number {
     const price = Math.round(limits[1] * (1 - COMMISSION));
     if (price < estimateValue(item)) continue;
     s.gold += price;
+    recordSale(s, price);
     gainXp(s, XP.lot(price));
     total += price;
     s.inventory = s.inventory.filter((i) => i !== item);
@@ -149,11 +153,16 @@ function buyUpgrades(s: GameState): void {
   }
 }
 
-interface Result { gold: number[]; net: number[]; rep: number[]; lvl: number[]; stock: number[]; ruined: number; won: boolean; fakes: number }
+interface Result { took: number[]; gold: number[]; net: number[]; rep: number[]; lvl: number[]; stock: number[]; ruined: number; won: boolean; fakes: number }
 
 function run(st: Strategy, days: number): Result {
-  const s = newGame();
-  const r: Result = { gold: [], net: [], rep: [], lvl: [], stock: [], ruined: 0, won: false, fakes: 0 };
+  let s = newGame();
+  if (PLUS) {
+    s.progress.xp = 3100;
+    s.plus = PLUS - 1;
+    s = newGamePlus(s);
+  }
+  const r: Result = { took: [], gold: [], net: [], rep: [], lvl: [], stock: [], ruined: 0, won: false, fakes: 0 };
   for (let d = 0; d < days; d++) {
     for (let i = 0; i < s.customersPerDay; i++) {
       const full = s.inventory.length >= shelfCapacity(s);
@@ -169,6 +178,7 @@ function run(st: Strategy, days: number): Result {
     else if (st.delves && unlocked(s, 'delve')) { delve(s); late = true; }
     if (st.upgrades) buyUpgrades(s);
     const stockValue = s.inventory.reduce((a, i) => a + genuineValue(i) * (i.isFake ? 0 : 1), 0);
+    r.took.push(s.stats.earned);
     r.gold.push(s.gold);
     r.net.push(s.gold + stockValue);
     r.rep.push(s.reputation);
@@ -181,12 +191,14 @@ function run(st: Strategy, days: number): Result {
   return r;
 }
 
+/** Third argument: simulate New Game+ n. */
+const PLUS = Number(process.argv[4] ?? 0);
 const DAYS = Number(process.argv[2] ?? 40);
 const RUNS = Number(process.argv[3] ?? 200);
-console.log(`Upkeep day 1 ${upkeep(newGame())}g. Debt schedule: ${DEBT_SCHEDULE.map((d) => `day ${d.day}: ${d.amount}g`).join(', ')}\n`);
+console.log(`Upkeep day 1 ${upkeep(newGame())}g. Debt schedule: ${schedule({ plus: PLUS }).map((d) => `day ${d.day}: ${d.amount}g`).join(', ')}\n`);
 for (const st of STRATEGIES) {
   const results = Array.from({ length: RUNS }, () => run(st, DAYS));
-  const at = (d: number, k: 'gold' | 'net' | 'rep' | 'lvl') => {
+  const at = (d: number, k: 'took' | 'gold' | 'net' | 'rep' | 'lvl') => {
     const vals = results.map((r) => r[k][d - 1]).filter((v) => v !== undefined).sort((a, b) => a - b);
     return vals.length ? `${vals[Math.floor(vals.length / 2)]}` : '—';
   };
@@ -196,8 +208,8 @@ for (const st of STRATEGIES) {
   console.log(`${st.name.padEnd(20)} ruined ${((ruined.length / RUNS) * 100).toFixed(0).padStart(3)}%` +
     (ruinDays.length ? ` (median day ${ruinDays[Math.floor(ruinDays.length / 2)]})` : '') +
     `  debt cleared ${((won / RUNS) * 100).toFixed(0)}%  fakes bought/run ${(results.reduce((a, r) => a + r.fakes, 0) / RUNS).toFixed(1)}`);
-  console.log('   day      ' + [1, 3, 5, 10, 15, 20, 25, 30, 40].filter((d) => d <= DAYS).map((d) => `${d}`.padStart(7)).join(''));
-  for (const k of ['gold', 'net', 'rep', 'lvl'] as const) {
-    console.log(`   ${k.padEnd(9)}` + [1, 3, 5, 10, 15, 20, 25, 30, 40].filter((d) => d <= DAYS).map((d) => at(d, k).padStart(7)).join(''));
+  console.log('   day      ' + [1, 3, 5, 10, 15, 20, 25, 30, 40, 50, 60].filter((d) => d <= DAYS).map((d) => `${d}`.padStart(7)).join(''));
+  for (const k of ['gold', 'net', 'took', 'rep', 'lvl'] as const) {
+    console.log(`   ${k.padEnd(9)}` + [1, 3, 5, 10, 15, 20, 25, 30, 40, 50, 60].filter((d) => d <= DAYS).map((d) => at(d, k).padStart(7)).join(''));
   }
 }

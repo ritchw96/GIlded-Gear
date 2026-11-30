@@ -1,7 +1,9 @@
 ﻿import Phaser from 'phaser';
 import { playMusic } from '../audio/music';
 import { RES, drawGear, ensureTexture, glow } from '../art/canvas';
+import { trophies } from '../game/feats';
 import { world } from '../world';
+import { TROPHY_SLOTS } from '../world/World';
 import { load, newGame, save } from '../game/state';
 import { FONT_TITLE, HEIGHT, WIDTH } from '../theme';
 import { Button } from '../ui/Button';
@@ -20,6 +22,7 @@ export class TitleScene extends Phaser.Scene {
     const saved = load();
     world().setKeeper((saved ?? newGame()).player.look);
     world().setStock(saved?.inventory ?? []);
+    world().setTrophies(saved ? trophies(saved, TROPHY_SLOTS) : []);
     world().clearCounterItem();
     this.add.rectangle(0, 0, WIDTH, HEIGHT, 0x0a0604, 0.35).setOrigin(0);
 
@@ -88,7 +91,12 @@ export class TitleScene extends Phaser.Scene {
       }));
     }
 
-    txt(this, WIDTH / 2, HEIGHT - 26, 'Prototype v0.10', 15, '#8a7458').setOrigin(0.5);
+    txt(this, WIDTH / 2, HEIGHT - 26, 'Prototype v0.11', 15, '#8a7458').setOrigin(0.5);
+    const feats = txt(this, 190, HEIGHT - 26, '★ Trophies', 16, '#d8c49a', { fontStyle: 'italic' }).setOrigin(0, 0.5);
+    feats.setInteractive({ useHandCursor: true }).on('pointerup', () => {
+      if (existing) this.registry.set('state', existing);
+      this.scene.start('Feats', { from: 'Title' });
+    });
     soundToggle(this, WIDTH - 30, HEIGHT - 26);
     settingsLink(this, 30, HEIGHT - 26);
     this.cameras.main.fadeIn(600, 0, 0, 0);

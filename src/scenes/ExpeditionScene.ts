@@ -15,7 +15,7 @@ import { chance, pick, randInt } from '../game/rng';
 import { load, newGame, save, startNextDay, type GameState } from '../game/state';
 import { gainXp, XP } from '../game/progression';
 import { shelfCapacity } from '../game/upgrades';
-import { GOLD_TEXT, HEIGHT, INK, INK_FAINT, INK_SOFT, RARITY, WIDTH } from '../theme';
+import { GOLD_TEXT, HEIGHT, INK, INK_FAINT, INK_SOFT, RARITY, rarityTag, WIDTH } from '../theme';
 import { Button } from '../ui/Button';
 import { fitWidth, floatText, head, txt } from '../ui/text';
 import { world } from '../world';
@@ -352,7 +352,7 @@ export class ExpeditionScene extends Phaser.Scene {
         break;
       case 'relic':
         if (!relic) return this.onward();
-        this.showPanel(`A Relic: ${relic.name}`, `${RARITY[relic.rarity].name}, ${Math.round(relic.condition * 100)}% condition, worth about ${estimateValue(relic)}g. Plinths like this are often trapped.`, [
+        this.showPanel(`A Relic: ${relic.name}`, `${rarityTag(relic.rarity)}, ${Math.round(relic.condition * 100)}% condition, worth about ${estimateValue(relic)}g. Plinths like this are often trapped.`, [
           { label: 'Take It', variant: 'green', onClick: () => {
             this.run.blessed = false;
             world().delve.takeProp();
@@ -456,7 +456,7 @@ export class ExpeditionScene extends Phaser.Scene {
     r.gold += gold;
     this.refreshHud();
     this.floatAt('prop', `+${gold}g`, '#ffd890');
-    this.showPanel(smashed ? 'Smashed Open' : 'The Lock Gives', `Inside: ${item.name} (${RARITY[item.rarity].name}, ${Math.round(item.condition * 100)}% condition${smashed ? ', dented by your crowbar' : ''}) and ${gold}g in old coin.`, [
+    this.showPanel(smashed ? 'Smashed Open' : 'The Lock Gives', `Inside: ${item.name} (${rarityTag(item.rarity)}, ${Math.round(item.condition * 100)}% condition${smashed ? ', dented by your crowbar' : ''}) and ${gold}g in old coin.`, [
       { label: 'Take It', variant: 'green', onClick: () => this.addRelic(item, () => this.onward()) },
     ]);
   }
@@ -764,7 +764,10 @@ export class ExpeditionScene extends Phaser.Scene {
     }
     s.gold += scrap;
     s.expeditions.delves++;
-    if (outcome === 'victory') s.stats.wardens++;
+    if (outcome === 'victory') {
+      s.stats.wardens++;
+      if (r.tier > 0) s.stats.tierWins++;
+    }
     s.expeditions.deepest = Math.max(s.expeditions.deepest, r.depth + 1);
     gainXp(s, XP.delve(r.depth + 1));
     save(s);

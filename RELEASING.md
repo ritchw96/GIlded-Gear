@@ -9,6 +9,17 @@ One-time setup: repository **Settings → Pages → Build and deployment → Sou
 > GitHub Pages on a **private** repository needs a paid GitHub plan (Pro, Team or Enterprise). On a free account,
 > either make the repository public or host `dist/` elsewhere (any static host works; the build uses relative paths).
 
+## Windows
+
+`.github/workflows/desktop.yml` (Actions tab → **Build Windows** → Run workflow, or push a `v*` tag) builds:
+
+- `The-Gilded-Gear-<version>-setup.exe`, an installer;
+- `The-Gilded-Gear-<version>-portable.exe`, which runs without installing.
+
+Download them from the finished run (Artifacts), or from the GitHub release when you pushed a tag. To build them on
+your own PC: `npm run desktop:dist` (they land in `release/`). They aren't code-signed, so Windows asks before the
+first run. Either file can be uploaded to itch.io as it is.
+
 ## Android
 
 `.github/workflows/android.yml` (Actions tab → **Build Android** → Run workflow, or push a `v*` tag):

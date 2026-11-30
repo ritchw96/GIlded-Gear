@@ -60,7 +60,7 @@ export class NoticeScene extends Phaser.Scene {
     s.requests.forEach((r, i) => {
       const y = PY + 306 + i * 88;
       const have = matchingItem(s, r);
-      fitWidth(head(this, lx, y, `${RARITY[r.minRarity].name}+ ${ITEM_TYPES[r.typeId].names[0]}`, 17, RARITY[r.minRarity].ink), lw);
+      fitWidth(head(this, lx, y, `${RARITY[r.minRarity].mark} ${RARITY[r.minRarity].name}+ ${ITEM_TYPES[r.typeId].names[0]}`, 17, RARITY[r.minRarity].ink), lw);
       txt(this, lx, y + 26, `For ${r.name}, by the evening of day ${r.due}${r.due === s.day ? ' (today!)' : ''}.`, 16, INK_SOFT);
       txt(this, lx, y + 50, have ? `✔ You have one: ${have.name}. They'll call for it.` : 'Not on your shelves yet.', 15,
         have ? '#2f5e24' : INK_FAINT, { fontStyle: 'italic' });

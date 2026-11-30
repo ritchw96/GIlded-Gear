@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FONT, FONT_HEAD, INK } from '../theme';
+import { FONT, FONT_HEAD, INK, tint } from '../theme';
 import { settings } from '../game/settings';
 
 type Style = Phaser.Types.GameObjects.Text.TextStyle;
@@ -15,7 +15,7 @@ export function readable(size: number): number {
 
 /** Body text (EB Garamond). */
 export function txt(scene: Phaser.Scene, x: number, y: number, s: string, size = 20, color = INK, style: Style = {}): Phaser.GameObjects.Text {
-  return scene.add.text(x, y, s, { fontFamily: FONT, fontSize: `${size}px`, color, ...style }).setResolution(2);
+  return scene.add.text(x, y, s, { fontFamily: FONT, fontSize: `${size}px`, color: tint(color), ...style }).setResolution(2);
 }
 
 /** Heading text (Cinzel). */

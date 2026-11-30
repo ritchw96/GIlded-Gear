@@ -99,6 +99,7 @@ export function callWatch(s: GameState, c: Customer): WatchResult {
   const wanted = c.wantedId ? s.wanted.thieves.find((t) => t.id === c.wantedId) : undefined;
   if (wanted && !wanted.caught) {
     wanted.caught = true;
+    s.stats.wanted++;
     return { kind: 'wanted', reward: wanted.bounty, standing: 10, rep: 4, line: `It's ${wanted.alias}! The Watch drags them off in irons. Bounty: ${wanted.bounty}g.` };
   }
   if (c.intent === 'browse') {

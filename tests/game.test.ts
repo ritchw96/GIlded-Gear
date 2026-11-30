@@ -15,7 +15,7 @@ Object.assign(globalThis, {
 });
 
 import { exportSave, importSave, load, newGame, save, startNextDay } from '../src/game/state';
-import { collectDebt, DEBT_SCHEDULE, LATE_INTEREST, nextInstalment } from '../src/game/story';
+import { collectDebt, DEBT_SCHEDULE, LATE_INTEREST, nextInstalment, totalDebt } from '../src/game/story';
 import { FEATURE_LEVEL, LEVEL_XP, gainXp, maxTier, newLevels, shopLevel, unlocked, upgradeUnlocked } from '../src/game/progression';
 import { SHOP_UPGRADES, buyUpgrade, upkeep } from '../src/game/upgrades';
 import { checksFor, forgeItem, gearTeeth, generateItem, MECHANICAL, ITEM_TYPES } from '../src/game/items';
@@ -24,7 +24,10 @@ import { applyWatch, callWatch, postWanted, wantedOpen, WANTED_STANDING } from '
 import { activeEvent, eventBuyerMult, eventCustomers, rollEvent } from '../src/game/events';
 import { buyerRespond, sellerRespond } from '../src/game/haggle';
 import { aOrAn, say } from '../src/game/dialogue';
-import { awardSeals, OBJECTIVES } from '../src/game/charter';
+import { awardSeals, OBJECTIVES, recordSale } from '../src/game/charter';
+import { awardRank, canPlus, newGamePlus, nextRank, RANKS } from '../src/game/legacy';
+import { checkFeats, earnedFeats, FEATS, trophies } from '../src/game/feats';
+import { RARITY, setColourSafe, tint } from '../src/theme';
 
 type State = ReturnType<typeof newGame>;
 const fresh = (tweak?: (s: State) => void): State => {
@@ -302,5 +305,135 @@ describe('words', () => {
     assert.equal(aOrAn('rune dagger'), 'a rune dagger');
     assert.equal(aOrAn('aviator goggles'), 'a pair of aviator goggles');
     assert.match(say('greet.clueless', { item: 'Everyday Glyphblade' }), /^(?!.*\ba Everyday)/);
+  });
+});
+
+describe('Guild ranks and New Game+', () => {
+  const guildmaster = (tweak?: (s: State) => void) => fresh((s) => {
+    s.story.cleared = true;
+    s.charter.granted = true;
+    tweak?.(s);
+  });
+
+  test('sales count towards lifetime takings', () => {
+    const s = fresh();
+    recordSale(s, 300);
+    recordSale(s, 100);
+    assert.equal(s.stats.earned, 400);
+    assert.equal(s.stats.sold, 2);
+    assert.equal(s.stats.bestSale, 300);
+  });
+
+  test('ranks need the Charter, every goal, and come one an evening', () => {
+    const meet = (s: State) => {
+      s.stats.earned = 99999;
+      s.stats.commissions = 9;
+      s.stats.wanted = 9;
+      s.stats.tierWins = 1;
+      s.reputation = 100;
+      for (const u of SHOP_UPGRADES) s.upgrades[u.id] = u.max;
+    };
+    assert.equal(nextRank(fresh(meet)), undefined, 'not before the Charter');
+    assert.equal(awardRank(guildmaster((s) => { s.stats.earned = 99999; })), undefined, 'all goals needed');
+    const s = guildmaster(meet);
+    const gold = s.gold;
+    for (const [i, r] of RANKS.entries()) {
+      assert.equal(awardRank(s)?.id, r.id);
+      assert.equal(s.legacy.rank, i + 1);
+    }
+    assert.equal(s.gold, gold + RANKS.reduce((a, r) => a + r.stipend, 0));
+    assert.equal(s.story.event?.kind, 'grand', 'the last rank queues the ending');
+    assert.equal(awardRank(s), undefined, 'and there are no more');
+  });
+
+  test('every rank can be reached with the improvements that exist', () => {
+    const s = guildmaster();
+    for (const u of SHOP_UPGRADES) s.upgrades[u.id] = u.max;
+    for (const r of RANKS) for (const g of r.goals.filter((x) => /improvements/.test(x.label))) {
+      const [cur, need] = g.progress(s);
+      assert.ok(cur >= need, `${r.name}: ${cur} of ${need}`);
+    }
+  });
+
+  test('a rank waits while another letter is queued', () => {
+    const s = guildmaster((x) => { x.stats.earned = 99999; x.stats.commissions = 3; x.story.event = { kind: 'charter', amount: 0, day: 1 }; });
+    assert.equal(awardRank(s), undefined);
+  });
+
+  test('New Game+ keeps the name, not the fortune, and the debt grows', () => {
+    const s = guildmaster((x) => { x.gold = 50000; x.day = 60; x.progress.xp = 3100; x.player.name = 'Ada'; x.upgrades = { lamps: 2 }; x.legacy.rank = 2; x.feats = ['cleared']; });
+    assert.equal(canPlus(s), true);
+    assert.equal(canPlus(fresh()), false);
+    const n = newGamePlus(s);
+    assert.equal(n.plus, 1);
+    assert.equal(n.day, 1);
+    assert.equal(n.gold, newGame().gold);
+    assert.deepEqual(n.upgrades, {});
+    assert.equal(n.legacy.rank, 0);
+    assert.equal(n.player.name, 'Ada');
+    assert.equal(shopLevel(n), shopLevel(s));
+    assert.deepEqual(newLevels(fresh((x) => { x.progress = { ...n.progress, seenLevel: 10 }; })), []);
+    assert.equal(n.charter.granted, true);
+    assert.deepEqual(n.feats, ['cleared']);
+    assert.ok(totalDebt(n) > totalDebt(s));
+    assert.ok(totalDebt(newGamePlus(n)) > totalDebt(n));
+    assert.equal(nextInstalment(n)!.amount, Math.round((DEBT_SCHEDULE[0].amount * 1.25) / 50) * 50);
+    assert.notEqual(n.player, s.player, 'a copy, not a shared object');
+  });
+
+  test('the first game has the original debt', () => {
+    assert.deepEqual([newGame().plus, totalDebt(newGame())], [0, DEBT_SCHEDULE.reduce((a, d) => a + d.amount, 0)]);
+  });
+});
+
+describe('trophies', () => {
+  test('ids are unique and nothing is earned on a new game', () => {
+    assert.equal(new Set(FEATS.map((f) => f.id)).size, FEATS.length);
+    assert.deepEqual(checkFeats(fresh()), []);
+  });
+
+  test('a feat is earned once, and outlives the save', () => {
+    const s = fresh((x) => { x.stats.sold = 1; });
+    assert.deepEqual(checkFeats(s).map((f) => f.id), ['first-sale']);
+    assert.deepEqual(checkFeats(s), []);
+    const next = fresh((x) => { x.stats.sold = 1; });
+    assert.deepEqual(checkFeats(next), [], 'already earned on this device');
+    assert.ok(earnedFeats(next).has('first-sale'));
+    assert.deepEqual(next.feats, ['first-sale']);
+  });
+
+  test('feats travel with a save code to a new device', () => {
+    const s = fresh((x) => { x.stats.sold = 1; });
+    checkFeats(s);
+    const code = exportSave(s);
+    store.clear();
+    assert.ok(earnedFeats(importSave(code)).has('first-sale'));
+  });
+
+  test('the finest trophies come first', () => {
+    const s = fresh((x) => { x.stats.sold = 300; x.gold = 20000; });
+    checkFeats(s);
+    const t = trophies(s, 3);
+    assert.equal(t.length, 3);
+    assert.deepEqual(t, [...t].sort((a, b) => b - a));
+    assert.equal(t[0], 3);
+  });
+});
+
+describe('colour-blind palette', () => {
+  test('swaps good and bad colours and back again', () => {
+    const was = RARITY.map((r) => r.ink);
+    setColourSafe(true);
+    assert.notEqual(tint('#2f5e24'), '#2f5e24');
+    assert.notEqual(tint('#2f5e24'), tint('#9a2a18'));
+    assert.equal(tint('#123456'), '#123456');
+    assert.equal(new Set(RARITY.map((r) => r.glow)).size, RARITY.length);
+    setColourSafe(false);
+    assert.equal(tint('#2f5e24'), '#2f5e24');
+    assert.deepEqual(RARITY.map((r) => r.ink), was);
+  });
+
+  test('every rarity has its own mark', () => {
+    assert.equal(new Set(RARITY.map((r) => r.mark)).size, RARITY.length);
   });
 });

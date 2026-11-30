@@ -12,7 +12,7 @@ import {
 } from '../game/market';
 import { chance, pick } from '../game/rng';
 import { changeRep, load, newGame, save, startNextDay, type GameState } from '../game/state';
-import { GOLD_TEXT, HEIGHT, INK, INK_FAINT, INK_SOFT, RARITY, WIDTH } from '../theme';
+import { GOLD_TEXT, HEIGHT, INK, INK_FAINT, INK_SOFT, RARITY, rarityTag, WIDTH } from '../theme';
 import { Button } from '../ui/Button';
 import { fitWidth, floatText, head, txt } from '../ui/text';
 import { world } from '../world';
@@ -102,7 +102,7 @@ export class AuctionScene extends Phaser.Scene {
           v.setPosition(cx + 40, cy + ch / 2);
           grid.add(v);
           grid.add(fitWidth(txt(this, cx + 80, cy + 10, it.name, 15, RARITY[it.rarity].ink, { fontStyle: '600' }), cw - 88));
-          grid.add(txt(this, cx + 80, cy + 32, `${RARITY[it.rarity].name} · ${conditionLabel(it.condition)}`, 13, INK_SOFT, { fontStyle: 'italic' }));
+          grid.add(txt(this, cx + 80, cy + 32, `${rarityTag(it.rarity)} · ${conditionLabel(it.condition)}`, 13, INK_SOFT, { fontStyle: 'italic' }));
           grid.add(txt(this, cx + 80, cy + 52, `Est. ~${estimateValue(it)}g`, 14, INK));
           const notes = CHECKS.map((k) => (it.known[k.id] === undefined ? '–' : it.known[k.id] ? '✔' : '✘')).join(' ');
           grid.add(txt(this, cx + 80, cy + 72, `Checks ${notes}`, 13, isSuspect(it) ? '#9a2a18' : INK_FAINT));
@@ -142,7 +142,7 @@ export class AuctionScene extends Phaser.Scene {
     this.priceText.setText('');
     this.leaderText.setText(`Lot ${this.lotIndex + 1} of ${this.lots.length}: ${it.name}`);
     const est = estimateValue(it);
-    this.showPanel(`Lot ${this.lotIndex + 1}: ${it.name}`, `${RARITY[it.rarity].name}, ${conditionLabel(it.condition).toLowerCase()} (${Math.round(it.condition * 100)}%). Estimate ~${est}g. Set a reserve: if bidding stops below it, the piece comes home unsold.`,
+    this.showPanel(`Lot ${this.lotIndex + 1}: ${it.name}`, `${rarityTag(it.rarity)}, ${conditionLabel(it.condition).toLowerCase()} (${Math.round(it.condition * 100)}%). Estimate ~${est}g. Set a reserve: if bidding stops below it, the piece comes home unsold.`,
       RESERVES.map((r) => ({ label: r.frac ? `${Math.round(est * r.frac)}g` : r.label, onClick: () => this.startBidding(Math.round(est * r.frac)) })));
   }
 
